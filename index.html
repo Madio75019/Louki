@@ -85,7 +85,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc)}
 <ul class="moves">
 <li><i style="background:var(--low)"></i><span><b>Voix très grave</b>, tenue : il s'écrase</span></li>
 <li><i style="background:var(--high)"></i><span><b>Voix très aiguë</b>, tenue : il s'étire</span></li>
-<li><i style="background:var(--acc)"></i><span><b>Cri bref</b>, voix normale : il saute</span></li>
+<li><i style="background:var(--acc)"></i><span><b>Cri bref</b>, un « mia ! » rapide : il saute</span></li>
 </ul>
 <button id="go" class="btn">Activer le micro</button>
 <p class="mute" style="margin-top:12px">D'abord 20 secondes de réglage sur ta voix. Le son reste sur ton appareil : rien n'est enregistré ni envoyé.</p>
@@ -160,6 +160,10 @@ function detectPitch(x, fs) {
   return { f: fs / p, clarity: v };
 }
 
+// Un son plus court que SHORT est un « cri bref » (saut), quelle que soit sa hauteur.
+// Un son plus court que MIN_CRY, ou presque sans hauteur nette, est un choc (téléphone posé) : ignoré.
+const SHORT = 320, MIN_CRY = 90;
+
 class VoiceDetector {
   constructor(sampleRate, frameLen) {
     this.D = Math.max(1, Math.round(sampleRate / 16000));
@@ -167,10 +171,26 @@ class VoiceDetector {
     this.ds = new Float32Array(Math.floor(frameLen / this.D));
     this.floor = null; this.sound = false; this.above = 0; this.below = 0;
     this.t0 = 0; this.lastT = null; this.recent = [];
-    this.cal = null; this.exig = 0.5; this.collect = null;
-    this.action = null; this.decided = null; this.zone = null; this.run = 0;
-    this.seq = []; this.firstAt = 0;
+    this.cal = null; this.exig = 0.5; this.collect = null; this.muted = false;
+    this.reset();
   }
+  reset() {
+    this.recent.length = 0; this.zone = null; this.run = 0; this.action = null;
+    this.seq = []; this.poseAt = 0; this.jumpAt = 0; this.frames = 0; this.voicedN = 0;
+    this.jumped = false; this.posed = false; this.confirmed = false;
+    this.levels = []; this.peak = -200;
+  }
+  // Une voix tient son volume ; un choc (téléphone posé, coup sur la table) retombe aussitôt.
+  sustained() { let k = 0; for (const v of this.levels) if (v >= this.peak - 9) k++; return k; }
+  impact() { // le maximum tout au début, puis une baisse régulière à chaque mesure : c'est un choc
+    const L = this.levels; let pk = 0;
+    for (let i = 1; i < L.length; i++) if (L[i] > L[pk]) pk = i;
+    const n = Math.min(L.length - 1 - pk, 6);
+    if (pk > 1 || n < 3) return false;
+    for (let i = pk + 1; i <= pk + n; i++) if (L[i] > L[i - 1] - 1) return false;
+    return true;
+  }
+  isCry() { return this.sustained() >= 4 && !this.impact(); }
   cuts() {
     const { n, l, h } = this.cal, e = this.exig;
     return { lo: Math.min(n - e * (n - l), n - 1.5), hi: Math.max(n + e * (h - n), n + 1.5) };
@@ -191,10 +211,7 @@ class VoiceDetector {
     const out = { db, floor: this.floor, st: null, zone: null, sound: false, events: [] };
     if (!this.sound) {
       this.above = db > on ? this.above + dt : 0;
-      if (this.above >= 25) {
-        this.sound = true; this.t0 = t - this.above; this.below = 0;
-        this.recent.length = 0; this.decided = null; this.zone = null; this.run = 0; this.seq = []; this.firstAt = 0;
-      }
+      if (this.above >= 25) { this.sound = true; this.t0 = t - this.above; this.below = 0; this.reset(); }
     } else {
       this.below = db < off ? this.below + dt : 0;
       if (this.below >= 45) { this.sound = false; this.above = 0; this.end(t, out); return out; }
@@ -205,8 +222,16 @@ class VoiceDetector {
     }
     out.sound = this.sound;
     if (!this.sound) return out;
+    this.frames++;
+    this.levels.push(db); if (db > this.peak) this.peak = db;
+    const age = t - this.t0, live = this.cal && !this.collect && !this.muted;
+    if (!this.confirmed && age > SHORT) { // le son dure : la pose (écrasé ou étiré) compte vraiment
+      this.confirmed = true;
+      if (live && this.action) this.note(this.action, t, out, false);
+    }
     const p = detectPitch(downsample(frame, this.D, this.ds), this.fs);
     if (!p || p.clarity < 0.6) return out;
+    this.voicedN++;
     this.recent.push(semi(p.f));
     if (this.recent.length > 3) this.recent.shift();
     const m = median(this.recent);
@@ -219,24 +244,35 @@ class VoiceDetector {
     if (z === this.zone) this.run++; else { this.zone = z; this.run = 1; }
     if (this.run < 3) return out;
     if (z === 'mid') {
-      if (!this.decided) this.decide('jump', t, out);
+      // voix normale dès le début : saut tout de suite, sans attendre la fin du son
+      if (!this.jumped && !this.posed && age >= MIN_CRY && db >= this.peak - 9 && this.isCry()) this.jump(t, out);
       else if (this.action && this.run >= 6) { this.action = null; out.events.push({ type: 'release' }); }
     } else {
       const a = z === 'low' ? 'squash' : 'stretch';
-      if (this.action !== a) { if (!this.decided) this.decide(a, t, out); else this.note(a, out); this.action = a; }
+      if (this.action !== a) { this.action = a; this.posed = true; this.note(a, t, out, !this.confirmed); }
     }
     return out;
   }
-  decide(a, t, out) { this.decided = a; this.firstAt = t - this.t0; this.note(a, out); }
-  note(a, out) { out.events.push({ type: a }); if (this.seq[this.seq.length - 1] !== a) this.seq.push(a); }
+  jump(t, out) {
+    this.jumped = true; if (!this.jumpAt) this.jumpAt = t - this.t0;
+    out.events.push({ type: 'jump' }); this.seq.push('jump');
+  }
+  // tentative = pose provisoire : le chat la prend tout de suite, mais elle ne compte que si le son dure
+  note(a, t, out, tentative) {
+    out.events.push({ type: a, tentative });
+    if (!this.poseAt) this.poseAt = t - this.t0;
+    if (!tentative && this.seq[this.seq.length - 1] !== a) this.seq.push(a);
+  }
   end(t, out) {
     const dur = Math.max(0, t - this.below - this.t0);
     if (this.muted) { this.muted = false; out.events.push({ type: 'end', dur, seq: [], firstAt: 0, muted: true }); return; }
     if (this.cal && !this.collect) {
-      if (!this.decided && dur <= 350) this.decide('jump', t, out);
+      const voiced = this.voicedN >= 3 && this.voicedN >= 0.4 * this.frames;
+      if (!this.jumped && dur >= MIN_CRY && dur <= SHORT && voiced && this.isCry()) this.jump(t, out); // cri bref, grave ou aigu
       if (this.action) { this.action = null; out.events.push({ type: 'release' }); }
     }
-    out.events.push({ type: 'end', dur, seq: this.seq.slice(), firstAt: this.firstAt });
+    const firstAt = this.seq[0] === 'jump' ? this.jumpAt : this.poseAt;
+    out.events.push({ type: 'end', dur, seq: this.seq.slice(), firstAt });
   }
 }
 </script>
@@ -387,12 +423,19 @@ function onEvent(e) {
   }
   if (mode !== 'live') return;
   if (e.type === 'jump') { cat.jump(); counts.jump++; pop('Saut !'); }
-  else if (e.type === 'squash' || e.type === 'stretch') { cat.pose = e.type; counts[e.type]++; pop(e.type === 'squash' ? 'Écrasé !' : 'Étiré !', true); }
+  else if (e.type === 'squash' || e.type === 'stretch') {
+    cat.pose = e.type;
+    if (!e.tentative) { counts[e.type]++; pop(e.type === 'squash' ? 'Écrasé !' : 'Étiré !', true); }
+  }
   else if (e.type === 'release') { cat.pose = null; unpop(); }
   $('nJump').textContent = counts.jump; $('nSquash').textContent = counts.squash; $('nStretch').textContent = counts.stretch;
 }
 function lastLine(e) {
-  if (!e.seq.length) { $('last').textContent = `Dernier son : ${sec(e.dur)} s → rien (trop long pour un saut, ni assez grave ni assez aigu).`; return; }
+  if (!e.seq.length) {
+    const why = e.dur < 90 ? 'trop court : un choc, pas une voix' : e.dur <= 320 ? 'un bruit plutôt qu\'un cri' : 'trop long pour un saut, ni assez grave ni assez aigu';
+    $('last').textContent = `Dernier son : ${sec(e.dur)} s → rien (${why}).`;
+    return;
+  }
   $('last').textContent = `Dernier son : ${sec(e.dur)} s → ${e.seq.map(x => NAME[x]).join(' puis ')} (réaction après ${sec(e.firstAt)} s).`;
 }
 function dot(el, st, a, b, z) {
