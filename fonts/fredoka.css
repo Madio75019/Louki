@@ -1,0 +1,4 @@
+/* Police Fredoka (SIL Open Font License, voir LICENSE-OFL.txt), intégrée pour marcher hors ligne dans l'app */
+@font-face{font-family:Fredoka;font-style:normal;font-weight:400;font-display:swap;src:url(fredoka-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:Fredoka;font-style:normal;font-weight:500;font-display:swap;src:url(fredoka-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:Fredoka;font-style:normal;font-weight:600;font-display:swap;src:url(fredoka-latin-600-normal.woff2) format('woff2')}
