@@ -1,0 +1,79 @@
+# Fabrique l'app Android de test à chaque mise à jour du jeu,
+# puis la met en téléchargement : https://github.com/Madio75019/chat-vocal/releases/latest/download/chat-vocal.apk
+name: App Android
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md', 'test-vocal.html']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app-android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: APK de test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Installer Capacitor
+        run: npm ci --omit=dev --no-audit --no-fund
+
+      - name: Préparer les fichiers du jeu
+        run: node app/web.mjs
+
+      - name: Créer le projet Android
+        run: npx cap add android
+
+      - name: Régler l'app (micro, plein écran, icône…)
+        run: node app/android.mjs
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+
+      # La même clé d'une fabrication à l'autre, sinon le téléphone refuse d'installer la mise à jour
+      - name: Retrouver la clé de signature de test
+        uses: actions/cache@v6
+        with:
+          path: ~/.android/debug.keystore
+          key: cle-signature-test
+
+      - name: Créer la clé de test si elle n'existe pas encore
+        run: |
+          mkdir -p ~/.android
+          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storetype PKCS12 \
+            -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Fabriquer l'APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ANDROID_USER_HOME="$HOME/.android" ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Mettre l'APK en téléchargement
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk chat-vocal.apk
+          gh release delete test --yes --cleanup-tag || true
+          gh release create test chat-vocal.apk \
+            --target "${{ github.sha }}" \
+            --title "Version de test n°${{ github.run_number }}" \
+            --notes "Sur le téléphone Android : télécharge chat-vocal.apk ci-dessous, ouvre-le et accepte l'installation."
