@@ -612,11 +612,23 @@ function livesUI() {
 // ======================= Micro et réglage de la voix =======================
 let lock = null;
 async function awake() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+// Le micro est-il toujours là ? (au retour d'une autre appli, Android peut l'avoir coupé)
+function micAlive() {
+  if (!mic) return false;
+  const tr = mic.stream && mic.stream.getAudioTracks()[0];
+  if (tr && tr.readyState === 'ended') { try { mic.ac.close(); } catch (e) {} mic = null; return false; }
+  if (mic.ac.state !== 'running') { try { mic.ac.resume(); } catch (e) {} }
+  return true;
+}
 async function ensureMic() {
-  if (mic) return true;
+  if (micAlive()) return true;
   $('err').hidden = true;
   const btn = $('play'); btn.disabled = true; btn.textContent = 'Autorise le micro…';
-  try { mic = await openMic(); mic.det.exig = exig; awake(); return true; }
+  try {
+    mic = await openMic(); mic.det.exig = exig; awake();
+    const saved = store.get(K_CAL); if (validCal(saved)) mic.det.cal = saved;
+    return true;
+  }
   catch (e) { const el = $('err'); el.textContent = e.message; el.hidden = false; return false; }
   finally { btn.disabled = false; btn.textContent = 'Jouer'; }
 }
@@ -627,6 +639,7 @@ function startCal(then) {
   playing(false); $('count').hidden = true; clearObstacles(); show('cal'); beginStep();
 }
 function beginStep(msg) {
+  if (state !== 'cal') return; // on a quitté le réglage entre-temps
   const s = STEPS[calIx];
   $('calStep').textContent = `Réglage ${calIx + 1} sur 3`;
   $('calTitle').textContent = s.title;
@@ -646,6 +659,7 @@ function finishStep() {
     store.set(K_CAL, cal);
     $('calTitle').textContent = "C'est réglé !"; $('calHint').textContent = '';
     setTimeout(() => {
+      if (state !== 'cal') return;
       mic.det.cal = cal; if (mic.det.sound) mic.det.muted = true;
       const then = afterCal; afterCal = null; (then || toMenu)();
     }, 600);
@@ -791,12 +805,14 @@ function gameOver() {
   $('overInfo').textContent = `${run.passed} obstacle${run.passed > 1 ? 's' : ''} franchi${run.passed > 1 ? 's' : ''} · record : ${best} m`;
   playing(false); show('over'); recordUI();
 }
-function toMenu() { state = 'menu'; playing(false); $('count').hidden = true; clearObstacles(); show('menu'); recordUI(); }
+function toMenu() {
+  if (state === 'cal' && mic) { mic.det.collect = null; mic.det.cal = validCal(store.get(K_CAL)) ? store.get(K_CAL) : null; }
+  afterCal = null; state = 'menu'; playing(false); $('count').hidden = true; clearObstacles(); show('menu'); recordUI(); }
 function pause() {
   if (state !== 'play' && state !== 'count') return;
   pausedFrom = state; state = 'pause'; $('count').hidden = true; show('paused');
 }
-function resume() { show(null); state = pausedFrom; if (state === 'count') { countT = 0; countN = -1; } }
+function resume() { show(null); state = 'count'; countT = 0; countN = -1; } // on repart après un « 3, 2, 1 »
 function countdown(dt) {
   countT += dt;
   const n = Math.min(3, Math.floor(countT));
@@ -821,9 +837,16 @@ $('recal3').addEventListener('click', () => startCal(startRun));
 $('again').addEventListener('click', startRun);
 $('menuBtn').addEventListener('click', toMenu);
 $('quit').addEventListener('click', toMenu);
-$('resume').addEventListener('click', resume);
+$('resume').addEventListener('click', async () => { if (await ensureMic()) resume(); });
 $('pauseBtn').addEventListener('click', pause);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') pause(); else if (mic) awake(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') pause(); else if (micAlive()) awake(); });
+// Bouton retour du téléphone (dans l'app) : pause pendant la partie, sinon retour au menu
+window.__retour = () => {
+  if (state === 'play' || state === 'count') { pause(); return true; }
+  if (state === 'pause') { $('resume').click(); return true; }
+  if (state === 'over' || state === 'cal') { toMenu(); return true; }
+  return false;
+};
 const ex = $('exig');
 function exOut() { $('exigOut').textContent = exig < 0.42 ? 'facile' : exig < 0.6 ? 'normale' : 'difficile'; }
 ex.value = exig; exOut();
