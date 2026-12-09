@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Test vocal du chat</title>
+<meta name="description" content="Prototype : le chat s'écrase avec un son grave, s'étire avec un son aigu et saute sur un cri bref.">
+<meta name="theme-color" content="#1f1830">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M3 3l5 4.5h8L21 3v10a9 9 0 0 1-18 0z%22 fill=%22%23f39c4b%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE   joueur et chaleureux : un petit jeu de poche au crépuscule
+   IDEA    un écran d'arcade : la scène en haut, la « manette vocale » en bas
+   PICTURE le chat qui court de dos sur un chemin de parc et réagit à la voix
+   COLOUR  nuit prune #1f1830, chat orange #f39c4b, bleu = grave, rose = aigu ; police Fredoka
+   LAYOUT  une colonne : scène ~55 % de l'écran, panneau dessous, 520 px max */
+:root{--bg:#1f1830;--panel:#2b2242;--ink:#f6f1ff;--mute:#bcb0da;--acc:#f39c4b;--low:#5b8cf0;--high:#ef6fae;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Fredoka,ui-rounded,"Segoe UI",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{max-width:520px;margin:0 auto;min-height:100svh;display:grid;grid-template-rows:minmax(280px,54svh) auto}
+.stage{position:relative;overflow:hidden;border-radius:0 0 28px 28px;background:#2a2152}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pop{position:absolute;inset:11% 0 auto;text-align:center;font-weight:600;font-size:clamp(30px,9vw,46px);line-height:1;color:#fff;text-shadow:0 3px 0 rgba(30,16,50,.35);pointer-events:none;opacity:0}
+.pop.on{opacity:1;animation:pop .75s ease-out forwards}
+.pop.hold{opacity:1;animation:popin .2s ease-out}
+@keyframes pop{0%{opacity:0;transform:scale(.6)}18%{opacity:1;transform:scale(1.08)}32%{transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+@keyframes popin{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+.coat{position:absolute;left:12px;bottom:12px;font-size:13px;color:#fff;background:rgba(24,16,40,.5);padding:4px 11px;border-radius:99px}
+.coat:empty{display:none}
+</style>
+<main class="app">
+<section class="stage" aria-label="Le chat sur le chemin">
+<canvas id="scene"></canvas>
+<div id="pop" class="pop" aria-live="polite"></div>
+<div id="coat" class="coat"></div>
+</section>
+<style>
+.panel{padding:22px max(18px,env(safe-area-inset-right)) calc(26px + env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left))}
+.view[hidden]{display:none}
+h1,h2{font-weight:600;line-height:1.08;margin:0 0 10px;text-wrap:balance}
+h1{font-size:34px}h2{font-size:27px}
+p{margin:0 0 12px}
+.mute{color:var(--mute);font-size:14px}
+.moves{list-style:none;padding:0;margin:4px 0 18px;display:grid;gap:8px}
+.moves li{display:flex;gap:12px;align-items:center;background:var(--panel);border-radius:16px;padding:11px 14px}
+.moves i{width:14px;height:14px;border-radius:50%;flex:none}
+.btn{appearance:none;border:0;border-radius:16px;min-height:54px;padding:0 18px;width:100%;font-weight:600;font-size:17px;background:var(--acc);color:#2b1606;cursor:pointer}
+.btn:disabled{opacity:.6}
+.btn:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.btn.alt{background:var(--panel);color:var(--ink);min-height:48px;font-size:15px;font-weight:500}
+.err{background:#4a2030;color:#ffd0d6;border-radius:14px;padding:11px 13px;font-size:15px;margin-top:12px}
+.step{font-size:14px;color:var(--mute);margin:0 0 4px}
+.bar{height:14px;background:var(--panel);border-radius:99px;overflow:hidden;margin:16px 0 18px}
+.bar i{display:block;height:100%;width:0;background:var(--acc);border-radius:99px;transition:width .1s linear}
+.track{position:relative;height:42px;border-radius:14px;background:var(--panel);margin-bottom:8px}
+.track .lbl{position:absolute;top:50%;transform:translateY(-50%);font-size:13px;color:var(--mute)}
+.dot{position:absolute;top:50%;left:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#fff;border:3px solid rgba(20,12,34,.6);opacity:0;transition:opacity .12s,left .06s linear}
+.dot[data-z=low]{background:var(--low)}.dot[data-z=high]{background:var(--high)}
+.meter{position:relative;display:flex;height:46px;border-radius:14px;overflow:hidden;margin:0 0 8px}
+.zone{display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;flex:0 0 33.3%}
+.z-low{background:#3b5cae}.z-mid{background:#4b426e}.z-high{background:#a8467a}
+.vol{height:6px;background:var(--panel);border-radius:99px;overflow:hidden;margin:0 0 16px}
+.vol i{display:block;height:100%;width:0;background:var(--mute);border-radius:99px}
+.counts{list-style:none;padding:0;margin:0 0 12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.counts li{background:var(--panel);border-radius:14px;padding:8px 6px;text-align:center;font-size:14px;color:var(--mute)}
+.counts b{display:block;font-size:28px;font-weight:600;line-height:1.1;color:var(--ink)}
+.last{min-height:50px;font-size:15px}
+.exig{display:grid;grid-template-columns:auto minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px;margin:4px 0 14px}
+.exig output{text-align:right;color:var(--mute)}
+input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc)}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+</style>
+<section class="panel">
+<div id="intro" class="view">
+<h1>Test vocal</h1>
+<p>Avant de construire le jeu, on vérifie que le chat t'entend bien.</p>
+<ul class="moves">
+<li><i style="background:var(--low)"></i><span><b>Voix très grave</b>, tenue : il s'écrase</span></li>
+<li><i style="background:var(--high)"></i><span><b>Voix très aiguë</b>, tenue : il s'étire</span></li>
+<li><i style="background:var(--acc)"></i><span><b>Cri bref</b>, un « mia ! » rapide : il saute</span></li>
+</ul>
+<button id="go" class="btn">Activer le micro</button>
+<p class="mute" style="margin-top:12px"><a href="./" style="color:var(--acc)">Aller au jeu</a> · D'abord 20 secondes de réglage sur ta voix. Le son reste sur ton appareil : rien n'est enregistré ni envoyé.</p>
+<p id="err" class="err" role="alert" hidden></p>
+</div>
+<div id="cal" class="view" hidden>
+<p id="calStep" class="step">Réglage 1 sur 3</p>
+<h2 id="calTitle">Fais ton miaou normal</h2>
+<p id="calHint">Avec ta voix de tous les jours.</p>
+<div class="bar"><i id="calBar"></i></div>
+<div class="track"><span class="lbl" style="left:12px">grave</span><span class="lbl" style="right:12px">aigu</span><span id="calDot" class="dot"></span></div>
+<p class="mute">Le point bouge avec la hauteur de ta voix.</p>
+</div>
+<div id="live" class="view" hidden>
+<div class="meter"><div class="zone z-low" id="zl">grave</div><div class="zone z-mid" id="zm">normal</div><div class="zone z-high" id="zh">aigu</div><span id="dot" class="dot"></span></div>
+<div class="vol" aria-hidden="true"><i id="vol"></i></div>
+<ul class="counts"><li><b id="nJump">0</b>sauts</li><li><b id="nSquash">0</b>écrasés</li><li><b id="nStretch">0</b>étirés</li></ul>
+<p id="last" class="last">Essaie les trois sons. Le chat réagit à la hauteur de ta voix, pas aux mots.</p>
+<label class="exig" for="exig">Exigence<input id="exig" type="range" min="0.3" max="0.75" step="0.05" value="0.5"><output id="exigOut">normale</output></label>
+<div class="row"><button id="recal" class="btn alt">Refaire le réglage</button><button id="newcat" class="btn alt">Changer de chat</button></div>
+<p id="voice" class="mute" style="margin-top:14px"></p>
+</div>
+</section>
+</main>
+
+<script src="voix.js"></script>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const NEED = 30;
+const K_CAL = 'chatvoix.reglage.v1', K_EX = 'chatvoix.exigence.v1';
+const COATS = [
+  { name: 'Roux tigré', body: '#ee8a3c', dark: '#bd5f28', ear: ['#e27d33', '#e27d33'], tail: '#ee8a3c', tip: '#bd5f28', feet: '#ee8a3c', stripes: true },
+  { name: 'Noir', body: '#2d2b38', ear: ['#2d2b38', '#2d2b38'], tail: '#2d2b38', tip: '#2d2b38', feet: '#2d2b38', rim: true },
+  { name: 'Gris tigré', body: '#9ba2b0', dark: '#6a7182', ear: ['#8e95a3', '#8e95a3'], tail: '#9ba2b0', tip: '#6a7182', feet: '#9ba2b0', stripes: true },
+  { name: 'Siamois', body: '#f2e4cb', ear: ['#5b4031', '#5b4031'], tail: '#5b4031', tip: '#3e2a1f', feet: '#5b4031', cap: '#d8bd96' },
+  { name: 'Noir et blanc', body: '#2d2b38', ear: ['#2d2b38', '#2d2b38'], tail: '#2d2b38', tip: '#f7f2ea', feet: '#f7f2ea', rim: true },
+  { name: 'Tricolore', body: '#f7f2ea', ear: ['#ee8a3c', '#2d2b38'], tail: '#ee8a3c', tip: '#2d2b38', feet: '#f7f2ea', patches: [['#ee8a3c', -15, -64, 19], ['#2d2b38', 17, -34, 16], ['#ee8a3c', -12, -124, 13]] },
+];
+const STEPS = [
+  { k: 'n', title: 'Fais ton miaou normal', hint: 'Avec ta voix de tous les jours.' },
+  { k: 'l', title: 'Ton miaou le plus grave', hint: 'Tiens le son, comme un gros matou.' },
+  { k: 'h', title: 'Ton miaou le plus aigu', hint: 'Tiens le son, comme un chaton.' },
+];
+const NAME = { jump: 'saut', squash: 'écrasé', stretch: 'étiré' };
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+const hz = s => Math.round(55 * 2 ** (s / 12));
+const sec = ms => (ms / 1000).toFixed(2).replace('.', ',');
+
+let ac = null, an = null, buf = null, det = null, lock = null;
+let mode = 'intro', step = 0, vals = {}, waitEnd = false, next = null, stepT0 = 0, hinted = false, span = [0, 56];
+let exig = Number(store.get(K_EX));
+if (!(exig >= 0.3 && exig <= 0.75)) exig = 0.5;
+const counts = { jump: 0, squash: 0, stretch: 0 };
+let coatIx = Math.floor(Math.random() * COATS.length);
+
+function show(v) { mode = v; for (const id of ['intro', 'cal', 'live']) $(id).hidden = id !== v; }
+function err(msg) { const e = $('err'); e.textContent = msg; e.hidden = false; }
+function pickCoat() { let i; do i = Math.floor(Math.random() * COATS.length); while (i === coatIx); return i; }
+function setCoat() { $('coat').textContent = 'Chat : ' + COATS[coatIx].name; }
+async function awake() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') lock = await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && det) awake(); });
+
+// ---- Démarrage du micro ----
+$('go').addEventListener('click', async () => {
+  $('err').hidden = true;
+  if (!window.isSecureContext) return err("Le micro ne marche que sur une adresse https:// (ou en ouvrant le fichier avec Chrome).");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return err("Ce navigateur ne donne pas accès au micro. Essaie avec Chrome.");
+  const AC = window.AudioContext || window.webkitAudioContext;
+  try { ac = new AC(); ac.resume(); } catch (e) { return err("Impossible de démarrer l'audio sur ce navigateur."); }
+  const go = $('go'); go.disabled = true; go.textContent = 'Autorise le micro…';
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  } catch (e) {
+    go.disabled = false; go.textContent = 'Activer le micro';
+    try { ac.close(); } catch (x) {}
+    ac = null;
+    return err(e && e.name === 'NotAllowedError'
+      ? "Le micro a été refusé. Touche l'icône à gauche de l'adresse, autorise le micro, puis recharge la page."
+      : "Impossible d'ouvrir le micro (" + ((e && e.name) || 'erreur') + ").");
+  }
+  if (ac.state !== 'running') { try { await ac.resume(); } catch (e) {} }
+  an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0;
+  ac.createMediaStreamSource(stream).connect(an);
+  buf = new Float32Array(an.fftSize);
+  det = new VoiceDetector(ac.sampleRate, an.fftSize);
+  det.exig = exig;
+  awake();
+  const saved = store.get(K_CAL);
+  if (saved && isFinite(saved.n) && isFinite(saved.l) && isFinite(saved.h)) goLive(saved); else startCal();
+});
+
+// ---- Réglage sur la voix ----
+function startCal() {
+  det.cal = null; det.collect = null; step = 0; vals = {};
+  coatIx = pickCoat(); setCoat();
+  show('cal'); beginStep();
+}
+function beginStep(msg) {
+  const s = STEPS[step];
+  $('calStep').textContent = `Réglage ${step + 1} sur 3`;
+  $('calTitle').textContent = s.title;
+  $('calHint').textContent = msg || s.hint;
+  $('calBar').style.width = '0%';
+  det.collect = []; waitEnd = false; stepT0 = performance.now(); hinted = false;
+}
+function finishStep() {
+  const v = median(det.collect); det.collect = null;
+  const k = STEPS[step].k;
+  let msg = null;
+  if (k === 'l' && v > vals.n - 2.5) msg = 'Pas assez grave : exagère encore, plus bas !';
+  else if (k === 'h' && v < vals.n + 2.5) msg = 'Pas assez aigu : exagère encore, plus haut !';
+  else { vals[k] = v; step++; }
+  if (step === 3) {
+    const cal = { n: vals.n, l: vals.l, h: vals.h };
+    store.set(K_CAL, cal);
+    $('calTitle').textContent = "C'est réglé !"; $('calHint').textContent = '';
+    setTimeout(() => goLive(cal), 600);
+    return;
+  }
+  $('calTitle').textContent = msg ? 'Encore une fois' : "C'est noté !";
+  $('calHint').textContent = msg || 'Arrête le son, on passe à la suite.';
+  next = () => beginStep(msg);
+  if (det.sound) waitEnd = true; else setTimeout(next, 700);
+}
+
+// ---- Mode jeu ----
+function goLive(cal) {
+  det.cal = cal; det.collect = null;
+  if (det.sound) det.muted = true; // le son du réglage encore en cours ne compte pas
+  show('live'); layoutMeter();
+  $('voice').textContent = `Ta voix : grave ${hz(cal.l)} Hz · normale ${hz(cal.n)} Hz · aiguë ${hz(cal.h)} Hz`;
+}
+function layoutMeter() {
+  const { l, h } = det.cal, { lo, hi } = det.cuts();
+  span = [l - 4, h + 4];
+  const pct = x => Math.max(0, Math.min(100, (x - span[0]) / (span[1] - span[0]) * 100));
+  $('zl').style.flexBasis = pct(lo) + '%';
+  $('zm').style.flexBasis = (pct(hi) - pct(lo)) + '%';
+  $('zh').style.flexBasis = (100 - pct(hi)) + '%';
+}
+const ex = $('exig');
+function exOut() { $('exigOut').textContent = exig < 0.42 ? 'facile' : exig < 0.6 ? 'normale' : 'difficile'; }
+ex.value = exig; exOut();
+ex.addEventListener('input', () => {
+  exig = Number(ex.value); store.set(K_EX, exig); exOut();
+  if (det) { det.exig = exig; if (det.cal) layoutMeter(); }
+});
+$('recal').addEventListener('click', () => { if (det) startCal(); });
+$('newcat').addEventListener('click', () => { coatIx = pickCoat(); setCoat(); });
+
+let popT = 0;
+function pop(text, hold) {
+  const el = $('pop'); clearTimeout(popT);
+  el.textContent = text; el.className = 'pop'; void el.offsetWidth;
+  el.className = hold ? 'pop hold' : 'pop on';
+  if (!hold) popT = setTimeout(() => { el.className = 'pop'; }, 760);
+}
+function unpop() { const el = $('pop'); if (el.classList.contains('hold')) el.className = 'pop'; }
+
+function onEvent(e) {
+  if (e.type === 'end') {
+    if (mode === 'cal' && waitEnd) { waitEnd = false; setTimeout(next, 450); }
+    if (mode === 'live' && !e.muted) { cat.pose = null; unpop(); lastLine(e); }
+    return;
+  }
+  if (mode !== 'live') return;
+  if (e.type === 'jump') { cat.jump(); counts.jump++; pop('Saut !'); }
+  else if (e.type === 'squash' || e.type === 'stretch') {
+    cat.pose = e.type;
+    if (!e.tentative) { counts[e.type]++; pop(e.type === 'squash' ? 'Écrasé !' : 'Étiré !', true); }
+  }
+  else if (e.type === 'release') { cat.pose = null; unpop(); }
+  $('nJump').textContent = counts.jump; $('nSquash').textContent = counts.squash; $('nStretch').textContent = counts.stretch;
+}
+function lastLine(e) {
+  if (!e.seq.length) {
+    const why = e.dur < 90 ? 'trop court : un choc, pas une voix' : e.dur <= 320 ? 'un bruit plutôt qu\'un cri' : 'trop long pour un saut, ni assez grave ni assez aigu';
+    $('last').textContent = `Dernier son : ${sec(e.dur)} s → rien (${why}).`;
+    return;
+  }
+  $('last').textContent = `Dernier son : ${sec(e.dur)} s → ${e.seq.map(x => NAME[x]).join(' puis ')} (réaction après ${sec(e.firstAt)} s).`;
+}
+function dot(el, st, a, b, z) {
+  if (st == null) { el.style.opacity = 0; return; }
+  el.style.left = Math.max(3, Math.min(97, (st - a) / (b - a) * 100)) + '%';
+  el.style.opacity = 1;
+  if (z) el.dataset.z = z; else delete el.dataset.z;
+}
+function ui(r) {
+  if (mode === 'cal') {
+    dot($('calDot'), r.st, 0, 56, null);
+    if (det.collect) {
+      const n = det.collect.length;
+      $('calBar').style.width = Math.min(100, n / NEED * 100) + '%';
+      if (n >= NEED) finishStep();
+      else if (!hinted && performance.now() - stepT0 > 7000 && n < NEED * 0.3) { hinted = true; $('calHint').textContent = 'Un peu plus fort, et tiens le son plus longtemps.'; }
+    }
+  } else if (mode === 'live') {
+    dot($('dot'), r.st, span[0], span[1], r.zone);
+    $('vol').style.width = Math.max(0, Math.min(100, (r.db - r.floor) / 35 * 100)) + '%';
+  }
+}
+
+// ---- Le chat ----
+const JUMP_T = 0.6;
+const cat = {
+  pose: null, sx: 1, sy: 1, vx: 0, vy: 0, jt: -1,
+  jump() { if (this.jt >= 0 && this.jt < JUMP_T * 0.7) return; this.jt = 0; this.vy += 6; this.vx -= 4; },
+  height() { if (this.jt < 0) return 0; const p = this.jt / JUMP_T; return 4 * p * (1 - p); },
+  update(dt) {
+    let tx = 1, ty = 1;
+    if (this.pose === 'squash') { tx = 1.8; ty = 0.42; } else if (this.pose === 'stretch') { tx = 0.46; ty = 1.85; }
+    this.vx += ((tx - this.sx) * 240 - this.vx * 15) * dt; this.sx += this.vx * dt;
+    this.vy += ((ty - this.sy) * 240 - this.vy * 15) * dt; this.sy += this.vy * dt;
+    if (this.jt >= 0) { this.jt += dt; if (this.jt >= JUMP_T) { this.jt = -1; this.vy -= 7; this.vx += 5; } }
+  },
+};
+
+// ---- La scène ----
+const cv = $('scene'), g = cv.getContext('2d');
+let W = 0, H = 0, dpr = 1, travel = 0;
+function fit() {
+  const r = cv.getBoundingClientRect();
+  dpr = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height;
+  cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr));
+}
+const resizer = new ResizeObserver(fit); resizer.observe(cv); fit();
+const STARS = Array.from({ length: 28 }, (_, i) => [((i * 73) % 100) / 100, ((i * 37) % 47) / 100, 0.6 + (i % 3) * 0.5, i * 1.7]);
+const SPAN = 30.4;
+const SIDE = Array.from({ length: 16 }, (_, i) => ({ d: i * 1.9, side: i % 2 ? 1 : -1, kind: ['tree', 'lamp', 'tree', 'bush'][i % 4], s: 0.85 + ((i * 29) % 7) / 20 }));
+
+function drawSide(o, cx, half, Y, hz) {
+  const z = o.z; if (z > 26) return;
+  const x = cx + o.side * half * 1.45 / z, y = Y(z), k = (H - hz) / z;
+  g.globalAlpha = Math.min(1, (26 - z) / 6);
+  if (o.kind === 'tree') {
+    const h = k * 1.15 * o.s, w = h * 0.12;
+    g.fillStyle = '#5b4034'; g.fillRect(x - w / 2, y - h * 0.55, w, h * 0.55);
+    g.fillStyle = '#2f5d45'; g.beginPath(); g.arc(x, y - h * 0.7, h * 0.32, 0, 7); g.fill();
+    g.fillStyle = '#3c7556'; g.beginPath(); g.arc(x - h * 0.08, y - h * 0.77, h * 0.19, 0, 7); g.fill();
+  } else if (o.kind === 'bush') {
+    const h = k * 0.36 * o.s;
+    g.fillStyle = '#356a4d'; g.beginPath(); g.ellipse(x, y - h * 0.45, h * 0.9, h * 0.55, 0, 0, 7); g.fill();
+  } else {
+    const h = k * 1.25, w = Math.max(1, k * 0.035), ly = y - h, lr = k * 0.07;
+    g.fillStyle = '#2b2440'; g.fillRect(x - w / 2, ly, w, h);
+    const gl = g.createRadialGradient(x, ly, 0, x, ly, lr * 6);
+    gl.addColorStop(0, 'rgba(255,220,150,.5)'); gl.addColorStop(1, 'rgba(255,220,150,0)');
+    g.fillStyle = gl; g.beginPath(); g.arc(x, ly, lr * 6, 0, 7); g.fill();
+    g.fillStyle = '#ffe3a6'; g.beginPath(); g.arc(x, ly, lr, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
+}
+
+function catShape(c, t, run) {
+  const ph = t * 13;
+  const liftL = run ? Math.max(0, Math.sin(ph)) * 10 : 0, liftR = run ? Math.max(0, -Math.sin(ph)) * 10 : 0;
+  const line = c.rim ? 'rgba(255,255,255,.3)' : 'rgba(30,18,40,.22)';
+  g.lineWidth = 2; g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const s of [-1, 1]) {
+    g.fillStyle = c.ear[s < 0 ? 0 : 1];
+    g.beginPath(); g.moveTo(s * 27, -112); g.quadraticCurveTo(s * 28, -140, s * 21, -153); g.quadraticCurveTo(s * 10, -139, s * 3, -131); g.closePath(); g.fill();
+    g.strokeStyle = line; g.stroke();
+  }
+  const sil = () => { g.beginPath(); g.ellipse(0, -52, 37, 47, 0, 0, Math.PI * 2); g.moveTo(28, -112); g.arc(0, -112, 28, 0, Math.PI * 2); };
+  g.fillStyle = c.body; sil(); g.fill();
+  g.strokeStyle = line; g.lineWidth = 2; sil(); g.stroke();
+  g.save(); sil(); g.clip();
+  if (c.cap) { g.fillStyle = c.cap; g.beginPath(); g.ellipse(0, -130, 26, 16, 0, 0, 7); g.fill(); }
+  if (c.stripes) {
+    g.strokeStyle = c.dark; g.lineWidth = 6;
+    for (const y of [-80, -63, -46, -29]) for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 5, y); g.quadraticCurveTo(s * 20, y - 3, s * 38, y + 7); g.stroke(); }
+    for (const x of [-9, 0, 9]) { g.beginPath(); g.moveTo(x, -141); g.lineTo(x * 0.8, -125); g.stroke(); }
+  }
+  if (c.patches) for (const [col, px, py, r] of c.patches) { g.fillStyle = col; g.beginPath(); g.ellipse(px, py, r * 1.2, r, 0.4, 0, 7); g.fill(); }
+  g.restore();
+  const sw = Math.sin(t * (run ? 7 : 2.4)) * (run ? 0.22 : 0.3);
+  g.save(); g.translate(0, -16); g.rotate(sw);
+  g.lineWidth = 13; g.strokeStyle = c.tail;
+  g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(26, 8, 46, -40, 30, -74); g.quadraticCurveTo(24, -86, 13, -84); g.stroke();
+  g.strokeStyle = c.tip; g.beginPath(); g.moveTo(30, -74); g.quadraticCurveTo(24, -86, 13, -84); g.stroke();
+  g.restore();
+  g.lineWidth = 2;
+  for (const [s, lift] of [[-1, liftL], [1, liftR]]) {
+    g.fillStyle = c.feet; g.beginPath(); g.ellipse(s * 18, -6 - lift, 12, 8, 0, 0, 7); g.fill();
+    g.strokeStyle = line; g.stroke();
+    if (lift > 2) { g.fillStyle = '#f2a5b1'; g.beginPath(); g.ellipse(s * 18, -5 - lift, 5, 3.4, 0, 0, 7); g.fill(); }
+  }
+}
+
+function draw(t) {
+  if (!W || !H) return;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const hz = Math.round(H * 0.42), cx = W / 2, Y = z => hz + (H - hz) / z;
+  let gr = g.createLinearGradient(0, 0, 0, hz);
+  gr.addColorStop(0, '#231a48'); gr.addColorStop(0.5, '#5a3a78'); gr.addColorStop(0.82, '#de8068'); gr.addColorStop(1, '#f6be7c');
+  g.fillStyle = gr; g.fillRect(0, 0, W, hz + 2);
+  g.fillStyle = '#fff';
+  for (const [x, y, r, ph] of STARS) { g.globalAlpha = 0.35 + 0.3 * Math.sin(t * 1.3 + ph); g.beginPath(); g.arc(x * W, y * hz, r, 0, 7); g.fill(); }
+  g.globalAlpha = 1;
+  const sx = W * 0.74, sr = Math.min(W, H) * 0.075;
+  gr = g.createRadialGradient(sx, hz, sr * 0.6, sx, hz, sr * 3.2);
+  gr.addColorStop(0, 'rgba(255,214,150,.55)'); gr.addColorStop(1, 'rgba(255,214,150,0)');
+  g.fillStyle = gr; g.fillRect(sx - sr * 3.3, hz - sr * 3.3, sr * 6.6, sr * 3.4);
+  g.fillStyle = '#ffd896'; g.beginPath(); g.arc(sx, hz, sr, Math.PI, 0); g.fill();
+  g.fillStyle = '#463a6a'; g.beginPath(); g.moveTo(0, hz + 2);
+  for (let x = 0; x <= W + 18; x += 18) g.lineTo(x, hz - 10 - 7 * Math.sin(x * 0.07) - 5 * Math.sin(x * 0.21 + 1));
+  g.lineTo(W, hz + 2); g.closePath(); g.fill();
+  gr = g.createLinearGradient(0, hz, 0, H); gr.addColorStop(0, '#4f6a55'); gr.addColorStop(1, '#2e4a37');
+  g.fillStyle = gr; g.fillRect(0, hz, W, H - hz);
+  const half = W * 0.36, zf = 60, zn = 0.75;
+  gr = g.createLinearGradient(0, hz, 0, H); gr.addColorStop(0, '#c9a57e'); gr.addColorStop(1, '#e6cba3');
+  g.fillStyle = gr; g.beginPath();
+  g.moveTo(cx - half / zf, Y(zf)); g.lineTo(cx + half / zf, Y(zf)); g.lineTo(cx + half / zn, Y(zn)); g.lineTo(cx - half / zn, Y(zn)); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(110,80,55,.55)'; g.lineWidth = 3; g.beginPath();
+  g.moveTo(cx - half / zf, Y(zf)); g.lineTo(cx - half / zn, Y(zn)); g.moveTo(cx + half / zf, Y(zf)); g.lineTo(cx + half / zn, Y(zn)); g.stroke();
+  g.strokeStyle = 'rgba(140,105,72,.35)';
+  for (let i = 0; i < 18; i++) {
+    const z = zn + (((i * 1.5 - travel) % 27) + 27) % 27;
+    g.lineWidth = Math.max(1, 3 / z); g.beginPath(); g.moveTo(cx - half / z, Y(z)); g.lineTo(cx + half / z, Y(z)); g.stroke();
+  }
+  const items = SIDE.map(o => ({ side: o.side, kind: o.kind, s: o.s, z: zn + (((o.d - travel) % SPAN) + SPAN) % SPAN })).sort((a, b) => b.z - a.z);
+  for (const o of items) drawSide(o, cx, half, Y, hz);
+  const u = Math.min(H * 0.3, W * 0.42) / 150, gy = Y(1.55), run = mode === 'live';
+  const jh = cat.height(), bob = run && !cat.pose && cat.jt < 0 ? Math.abs(Math.sin(t * 13)) * 3 * u : 0;
+  const ssx = Math.max(0.25, Math.min(2.4, cat.sx)), ssy = Math.max(0.25, Math.min(2.4, cat.sy)), sh = 1 - 0.5 * jh;
+  g.fillStyle = 'rgba(25,15,40,.32)'; g.beginPath(); g.ellipse(cx, gy, 40 * u * ssx * sh, 9 * u * sh, 0, 0, 7); g.fill();
+  g.save(); g.translate(cx, gy - jh * 95 * u - bob); g.scale(u * ssx, u * ssy);
+  catShape(COATS[coatIx], t, run);
+  g.restore();
+}
+
+// ---- Boucle principale ----
+let last = performance.now(), lastProc = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.033, Math.max(0, (now - last) / 1000)); last = now;
+  if (an && det && now - lastProc >= 14) {
+    lastProc = now;
+    an.getFloatTimeDomainData(buf);
+    const r = det.process(buf, now);
+    for (const e of r.events) onEvent(e);
+    ui(r);
+  }
+  cat.update(dt);
+  if (mode === 'live') travel += dt * 5.5;
+  draw(now / 1000);
+}
+setCoat();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
