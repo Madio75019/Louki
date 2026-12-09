@@ -59,15 +59,18 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog('#b9818f', 13, 50);
 const camera = new THREE.PerspectiveCamera(58, 1, 0.1, 500);
 const LOOK = new THREE.Vector3(0, 0.62, -3.3), LOOK_MENU = new THREE.Vector3(0.12, -0.45, 0), lookAt = new THREE.Vector3();
-let camK = 0;
+let camK = 0, wide = false;
+fit();
 function fit() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.fov = w / h < 0.8 ? 58 : 44;
   camera.updateProjectionMatrix();
+  LOOK_MENU.y = w / h < 0.8 ? -0.45 : 0.15; // à l'horizontale, le menu passe à droite et le chat à gauche
+  wide = w / h >= 1.2;
 }
-window.addEventListener('resize', fit); fit();
+window.addEventListener('resize', fit);
 
 const gradientMap = (() => {
   const t = new THREE.DataTexture(new Uint8Array([95, 165, 225, 255]), 4, 1, THREE.RedFormat);
@@ -860,7 +863,9 @@ function loop(now) {
   const e = camK * camK * (3 - 2 * camK), jh = cat.height() * JUMP_H * e, sh = run.shake > 0 ? run.shake * 0.25 : 0;
   const r = 2.7 + 0.8 * e, th = 2.62 * (1 - e), y = 0.95 + 1.1 * e;
   camera.position.set(Math.sin(th) * r + Math.sin(t * 6.5) * (state === 'play' ? 0.015 : 0) + rand(-sh, sh), y + jh * 0.22 + rand(-sh, sh), Math.cos(th) * r);
-  front.intensity = 1.6 * (1 - e); lookAt.lerpVectors(LOOK_MENU, LOOK, e); camera.lookAt(lookAt.x, lookAt.y + jh * 0.3, lookAt.z);
+  front.intensity = 1.6 * (1 - e); lookAt.lerpVectors(LOOK_MENU, LOOK, e);
+  if (wide && e < 0.999) { const W = renderer.domElement.width, H = renderer.domElement.height, k = 0.45 * (1 - e); camera.setViewOffset(W * (1 + k), H, W * k, 0, W, H); }
+  else if (camera.view && camera.view.enabled) camera.clearViewOffset(); camera.lookAt(lookAt.x, lookAt.y + jh * 0.3, lookAt.z);
   renderer.render(scene, camera);
 }
 window.__jeu = { run, cat, voice: onVoice, get state() { return state; } }; // pour les tests automatiques
