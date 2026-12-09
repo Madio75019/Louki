@@ -19,4 +19,4 @@ Le chat a 7 vies, un poisson doré en rend une, et à partir de 200 m les obstac
 - `voix.js` : la détection de la voix (hauteur du son, cri bref, chocs ignorés), partagée par le jeu et le test.
 - `test-vocal.html` : le test de la voix.
 
-three.js est distribué sous licence MIT (voir `LICENSE-three.txt`).
+three.js est distribué sous licence MIT ; sa notice de licence figure à la fin de `jeu.js`.
