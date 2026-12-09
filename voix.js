@@ -47,9 +47,10 @@ function detectPitch(x, fs) {
   return { f: fs / p, clarity: v };
 }
 
-// Un son plus court que SHORT est un « cri bref » (saut), quelle que soit sa hauteur.
+// Le saut ne part qu'à la fin d'un cri très bref (au plus SHORT ms), quelle que soit sa hauteur :
+// un miaou plus long, grave ou aigu, ne fait jamais sauter le chat.
 // Un son plus court que MIN_CRY, ou presque sans hauteur nette, est un choc (téléphone posé) : ignoré.
-const SHORT = 320, MIN_CRY = 90;
+const SHORT = 230, MIN_CRY = 90;
 
 class VoiceDetector {
   constructor(sampleRate, frameLen) {
@@ -112,7 +113,7 @@ class VoiceDetector {
     this.frames++;
     this.levels.push(db); if (db > this.peak) this.peak = db;
     const age = t - this.t0, live = this.cal && !this.collect && !this.muted;
-    if (!this.confirmed && age > SHORT) { // le son dure : la pose (écrasé ou étiré) compte vraiment
+    if (!this.confirmed && age > SHORT && this.below === 0) { // le son dure encore : la pose (écrasé ou étiré) compte vraiment
       this.confirmed = true;
       if (live && this.action) this.note(this.action, t, out, false);
     }
@@ -131,9 +132,8 @@ class VoiceDetector {
     if (z === this.zone) this.run++; else { this.zone = z; this.run = 1; }
     if (this.run < 3) return out;
     if (z === 'mid') {
-      // voix normale dès le début : saut tout de suite, sans attendre la fin du son
-      if (!this.jumped && !this.posed && age >= MIN_CRY && db >= this.peak - 9 && this.isCry()) this.jump(t, out);
-      else if (this.action && this.run >= 6) { this.action = null; out.events.push({ type: 'release' }); }
+      // voix normale : pas de saut pendant le son (il ne vient qu'à la fin d'un cri très bref)
+      if (this.action && this.run >= 6) { this.action = null; out.events.push({ type: 'release' }); }
     } else {
       const a = z === 'low' ? 'squash' : 'stretch';
       if (this.action !== a) { this.action = a; this.posed = true; this.note(a, t, out, !this.confirmed); }

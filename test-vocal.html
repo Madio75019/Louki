@@ -86,7 +86,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc)}
 <ul class="moves">
 <li><i style="background:var(--low)"></i><span><b>Voix très grave</b>, tenue : il s'écrase</span></li>
 <li><i style="background:var(--high)"></i><span><b>Voix très aiguë</b>, tenue : il s'étire</span></li>
-<li><i style="background:var(--acc)"></i><span><b>Cri bref</b>, un « mia ! » rapide : il saute</span></li>
+<li><i style="background:var(--acc)"></i><span><b>Cri très bref</b>, un « mia ! » sec : il saute</span></li>
 </ul>
 <button id="go" class="btn">Activer le micro</button>
 <p class="mute" style="margin-top:12px"><a href="./" style="color:var(--acc)">Aller au jeu</a> · D'abord 20 secondes de réglage sur ta voix. Le son reste sur ton appareil : rien n'est enregistré ni envoyé.</p>
@@ -112,7 +112,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc)}
 </section>
 </main>
 
-<script src="voix.js?v=2"></script>
+<script src="voix.js?v=3"></script>
 
 <script>
 {
@@ -269,7 +269,7 @@ function onEvent(e) {
 }
 function lastLine(e) {
   if (!e.seq.length) {
-    const why = e.dur < 90 ? 'trop court : un choc, pas une voix' : e.dur <= 320 ? 'un bruit plutôt qu\'un cri' : 'trop long pour un saut, ni assez grave ni assez aigu';
+    const why = e.dur < MIN_CRY ? 'trop court : un choc, pas une voix' : e.dur <= SHORT ? 'un bruit plutôt qu\'un cri' : 'trop long pour un saut, ni assez grave ni assez aigu';
     $('last').textContent = `Dernier son : ${sec(e.dur)} s → rien (${why}).`;
     return;
   }
