@@ -1,0 +1,24 @@
+{
+  "name": "chat-vocal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Jeu pour téléphone : un chat qui court et qu'on pilote à la voix.",
+  "type": "module",
+  "scripts": {
+    "jeu": "esbuild src/jeu.js --bundle --format=esm --minify --legal-comments=eof --target=es2020 --outfile=jeu.js",
+    "web": "node app/web.mjs",
+    "android": "node app/web.mjs && cap add android && node app/android.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.1.1",
+    "@capacitor/cli": "9.1.1",
+    "@capacitor/core": "9.1.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.187.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

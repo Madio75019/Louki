@@ -175,12 +175,17 @@ async function openMic() {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
   } catch (e) {
     try { ac.close(); } catch (x) {}
-    throw new Error(e && e.name === 'NotAllowedError'
-      ? "Le micro a été refusé. Touche l'icône à gauche de l'adresse, autorise le micro, puis recharge la page."
-      : "Impossible d'ouvrir le micro (" + ((e && e.name) || 'erreur') + ").");
+    const app = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    const name = (e && e.name) || 'erreur';
+    throw new Error(name === 'NotAllowedError'
+      ? (app ? "Le micro a été refusé. Dans les réglages du téléphone : Applis › Chat vocal › Autorisations › Micro, choisis « Autoriser », puis touche Jouer."
+             : "Le micro a été refusé. Touche l'icône à gauche de l'adresse, autorise le micro, puis recharge la page.")
+      : name === 'NotReadableError'
+        ? "Le micro est occupé par une autre appli (appel, dictaphone…). Ferme-la, puis touche Jouer."
+        : "Impossible d'ouvrir le micro (" + name + ").");
   }
   if (ac.state !== 'running') { try { await ac.resume(); } catch (e) {} }
   const an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0;
   ac.createMediaStreamSource(stream).connect(an);
-  return { ac, an, buf: new Float32Array(an.fftSize), det: new VoiceDetector(ac.sampleRate, an.fftSize) };
+  return { ac, an, stream, buf: new Float32Array(an.fftSize), det: new VoiceDetector(ac.sampleRate, an.fftSize) };
 }

@@ -1,0 +1,15 @@
+{
+  "appId": "io.github.madio75019.chatvocal",
+  "appName": "Chat vocal",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#1f1830"
+  },
+  "plugins": {
+    "SystemBars": {
+      "hidden": true,
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}
