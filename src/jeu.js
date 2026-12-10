@@ -11,7 +11,7 @@ const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
-const K_CAL = 'chatvoix.reglage.v1', K_EX = 'chatvoix.exigence.v1', K_REC = 'chatvoix.record.v1';
+const K_CAL = 'chatvoix.reglage.v2', K_EX = 'chatvoix.exigence.v2', K_REC = 'chatvoix.record.v1';
 const NEED = 30;
 
 const COATS = [
@@ -23,15 +23,15 @@ const COATS = [
   { name: 'Tricolore', base: '#f7f2ea', dark: '#2c2935', ear: ['#ee8a3c', '#2c2935'], tail: '#ee8a3c', tip: '#2c2935', paw: '#f7f2ea', eye: '#e0902c', look: 'calico' },
 ];
 const STEPS = [
-  { k: 'n', title: 'Fais ton miaou normal', hint: 'Avec ta voix de tous les jours.' },
-  { k: 'l', title: 'Ton miaou le plus grave', hint: 'Tiens le son, comme un gros matou.' },
-  { k: 'h', title: 'Ton miaou le plus aigu', hint: 'Tiens le son, comme un chaton.' },
+  { k: 'n', title: 'Ton miaou normal', hint: 'Miaule comme pour faire sauter le chat, plusieurs fois si besoin.' },
+  { k: 'l', title: 'Ton miaou le plus grave', hint: "Le plus bas possible, et tiens le son : c'est ce qui écrase le chat." },
+  { k: 'h', title: 'Ton miaou le plus aigu', hint: "Le plus haut possible, et tiens le son : c'est ce qui étire le chat." },
 ];
 
 // ======================= Règles du jeu (unités : mètres) =======================
 const CAT_H = 0.8, CAT_W = 0.395, CAT_DEPTH = 0.3, JUMP_H = 0.7, JUMP_T = 0.7;
 const SPAWN_D = 34, MAX_LIVES = 7, COMBO_FROM = 200, TRIPLE_FROM = 450;
-const HINTS = { jump: ['Miaou !', '#f39c4b'], squash: ['Grave !', '#7aa4ff'], stretch: ['Aigu !', '#ef6fae'] };
+const HINTS = { jump: ['Miaou !', '#f39c4b'], squash: ['Très grave !', '#7aa4ff'], stretch: ['Très aigu !', '#ef6fae'] };
 const INTRO = ['banc', 'branche', 'arbres'];
 const PAIRS = [['squash', 'stretch'], ['stretch', 'squash'], ['squash', 'jump'], ['jump', 'squash'], ['stretch', 'jump'], ['jump', 'stretch'], ['jump', 'jump'], ['squash', 'squash', 'squash'], ['stretch', 'stretch', 'stretch']];
 const TRIPLES = [['squash', 'jump', 'stretch'], ['stretch', 'squash', 'jump'], ['jump', 'stretch', 'squash'], ['squash', 'stretch', 'squash']];
@@ -284,7 +284,7 @@ function freeObstacle(o) {
 // ======================= État de la partie =======================
 let mic = null, state = 'menu', afterCal = null, pausedFrom = 'play';
 let exig = Number(store.get(K_EX));
-if (!(exig >= 0.3 && exig <= 0.75)) exig = 0.5;
+if (!(exig >= 0.5 && exig <= 0.9)) exig = 0.7;
 let best = Number(store.get(K_REC)) || 0;
 let countT = 0, countN = -1;
 const run = { t: 0, v: 4, dist: 0, lives: MAX_LIVES, obs: [], lastD: 0, gap: 0, spawned: 0, combos: 0, inv: 0, shake: 0, fishAt: 20, passed: 0, needs: [] };
@@ -313,7 +313,7 @@ async function awake() { try { if ('wakeLock' in navigator && document.visibilit
 function micAlive() {
   if (!mic) return false;
   const tr = mic.stream && mic.stream.getAudioTracks()[0];
-  if (tr && tr.readyState === 'ended') { try { mic.ac.close(); } catch (e) {} mic = null; return false; }
+  if (tr && tr.readyState === 'ended') { try { mic.close(); } catch (e) {} mic = null; return false; }
   if (mic.ac.state !== 'running') { try { mic.ac.resume(); } catch (e) {} }
   return true;
 }
@@ -322,7 +322,7 @@ async function ensureMic() {
   $('err').hidden = true;
   const btn = $('play'); btn.disabled = true; btn.textContent = 'Autorise le micro…';
   try {
-    mic = await openMic(); mic.det.exig = exig; awake();
+    mic = await openMic(); mic.det.exig = exig; mic.onFrame = onFrame; awake();
     const saved = store.get(K_CAL); if (validCal(saved)) mic.det.cal = saved;
     return true;
   }
@@ -348,8 +348,8 @@ function finishStep() {
   const v = median(mic.det.collect); mic.det.collect = null;
   const k = STEPS[calIx].k;
   let msg = null;
-  if (k === 'l' && v > vals.n - 2.5) msg = 'Pas assez grave : exagère encore, plus bas !';
-  else if (k === 'h' && v < vals.n + 2.5) msg = 'Pas assez aigu : exagère encore, plus haut !';
+  if (k === 'l' && v > vals.n - 3) msg = 'Pas assez grave : va encore plus bas, le plus bas possible !';
+  else if (k === 'h' && v < vals.n + 5) msg = 'Pas assez aigu : va encore plus haut, le plus haut possible !';
   else { vals[k] = v; calIx++; }
   if (calIx === 3) {
     const cal = { n: vals.n, l: vals.l, h: vals.h };
@@ -393,6 +393,8 @@ function voiceUI(r) {
     }
   } else if (!$('vmeter').hidden) dot($('dot'), r.st, span[0], span[1], r.zone);
 }
+// Chaque analyse du micro (60 par seconde, au rythme du son, même si l'image ralentit)
+function onFrame(r) { for (const e of r.events) onVoice(e); voiceUI(r); }
 function onVoice(e) {
   if (e.type === 'end') {
     if (state === 'cal' && waitEnd) { waitEnd = false; setTimeout(nextStep, 450); }
@@ -552,13 +554,13 @@ window.__retour = () => {
   return false;
 };
 const ex = $('exig');
-function exOut() { $('exigOut').textContent = exig < 0.42 ? 'facile' : exig < 0.6 ? 'normale' : 'difficile'; }
+function exOut() { $('exigOut').textContent = exig < 0.62 ? 'facile' : exig < 0.8 ? 'normale' : 'difficile'; }
 ex.value = exig; exOut();
 ex.addEventListener('input', () => { exig = Number(ex.value); store.set(K_EX, exig); exOut(); if (mic) { mic.det.exig = exig; layoutMeter(); } });
 recordUI();
 
 // ======================= Boucle =======================
-let last = performance.now(), lastProc = 0;
+let last = performance.now();
 // Si le téléphone peine (moins de 45 images par seconde pendant la course), on dessine un peu moins fin
 let lastFrame = performance.now(), slowSum = 0, slowN = 0;
 function adapt(ms) {
@@ -572,13 +574,6 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.033, Math.max(0, (now - last) / 1000)), t = now / 1000; last = now;
   adapt(now - lastFrame); lastFrame = now;
-  if (mic && now - lastProc >= 14) {
-    lastProc = now;
-    mic.an.getFloatTimeDomainData(mic.buf);
-    const r = mic.det.process(mic.buf, now);
-    for (const e of r.events) onVoice(e);
-    voiceUI(r);
-  }
   cat.update(dt);
   if (state === 'count') countdown(dt);
   else if (state === 'play' && !test.figer) step(dt, t);
@@ -616,7 +611,7 @@ world.onZone = z => {
 // Pour les tests automatiques : état du jeu, et « aller » directement à un décor
 const test = { figer: false };
 window.__jeu = {
-  run, cat, world, renderer, voice: onVoice, get state() { return state; }, test,
+  run, cat, world, renderer, voice: onVoice, get state() { return state; }, get mic() { return mic; }, test,
   pelage(i) { coatIx = i; paintCat(i); },
   montrer(kind, d = 3) { clearObstacles(); addObstacle(kind, KINDS[kind] ? KINDS[kind].need : 'fish', d, false); test.figer = true; },
   aller(z, avant = -2) { clearObstacles(); world.reset(debutZone(z, 1) - avant); run.lastD = 0; run.gap = 8; },
