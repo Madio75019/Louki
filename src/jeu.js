@@ -1,4 +1,4 @@
-// Chat vocal : un chat court dans un parc, une rue de Paris puis sur les toits la nuit, et se pilote à la voix.
+// Louki : un chat court dans un parc, une rue de Paris puis sur les toits la nuit, et se pilote à la voix.
 // Source du jeu ; le fichier jeu.js à la racine est cette source empaquetée avec three.js (esbuild).
 import * as THREE from 'three';
 import { rnd, rand, clamp, toon, glowTex, canvasTex, G, mesh } from './outils.js';
