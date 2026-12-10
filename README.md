@@ -18,7 +18,7 @@ Le chat a 7 vies, un poisson doré en rend une, et à partir de 200 m les obstac
 
 - Jouer dans le navigateur : https://madio75019.github.io/Louki/
 - Test vocal seul : https://madio75019.github.io/Louki/test-vocal.html
-- App Android de test : https://github.com/Madio75019/Louki/releases/latest/download/chat-vocal.apk
+- App Android de test : https://github.com/Madio75019/Louki/releases/latest/download/Louki.apk
 
 ## L'app Android
 
