@@ -16,9 +16,9 @@ La course traverse trois décors, puis recommence : le parc au coucher du soleil
 
 Le chat a 7 vies, un poisson doré en rend une, et à partir de 200 m les obstacles arrivent en enchaînements.
 
-- Jouer dans le navigateur : https://madio75019.github.io/chat-vocal/
-- Test vocal seul : https://madio75019.github.io/chat-vocal/test-vocal.html
-- App Android de test : https://github.com/Madio75019/chat-vocal/releases/latest/download/chat-vocal.apk
+- Jouer dans le navigateur : https://madio75019.github.io/Louki/
+- Test vocal seul : https://madio75019.github.io/Louki/test-vocal.html
+- App Android de test : https://github.com/Madio75019/Louki/releases/latest/download/chat-vocal.apk
 
 ## L'app Android
 
