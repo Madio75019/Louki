@@ -206,39 +206,50 @@ class VoiceDetector {
   }
 }
 
+const IOS = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
 // Écoute le micro : 60 analyses par seconde au rythme du son (capteur.js, dans le fil audio),
 // même quand l'image du jeu ralentit. Repli sans AudioWorklet : une minuterie toutes les 16 ms.
+// Garde-fou : si le capteur ne donne rien dans les 1,5 s (navigateur qui ne le fait pas tourner), on passe à la minuterie.
 // mic.onFrame(r) reçoit chaque analyse ; mic.close() coupe tout.
 const FRAME = 2048;
 async function listen(ac, stream) {
   const src = ac.createMediaStreamSource(stream);
   const mic = { ac, stream, det: new VoiceDetector(ac.sampleRate, FRAME), onFrame: null, mode: '' };
-  const feed = (f, t) => { const r = mic.det.process(f, t); if (mic.onFrame) mic.onFrame(r); };
-  let stop;
-  try {
-    if (!ac.audioWorklet || typeof AudioWorkletNode === 'undefined') throw new Error('AudioWorklet absent');
-    await ac.audioWorklet.addModule('capteur.js?v=1');
-    const node = new AudioWorkletNode(ac, 'capteur', { numberOfInputs: 1, numberOfOutputs: 0, processorOptions: { frame: FRAME, hop: Math.round(ac.sampleRate / 60) } });
-    node.port.onmessage = e => feed(e.data.f, e.data.t);
-    src.connect(node);
-    mic.mode = 'capteur';
-    stop = () => { node.port.onmessage = null; try { src.disconnect(); } catch (e) {} };
-  } catch (e) {
+  let got = 0, stop = () => {};
+  const feed = (f, t) => { got++; const r = mic.det.process(f, t); if (mic.onFrame) mic.onFrame(r); };
+  const timer = () => {
+    stop();
     const an = ac.createAnalyser(); an.fftSize = FRAME; an.smoothingTimeConstant = 0;
     src.connect(an);
     const buf = new Float32Array(FRAME);
     const id = setInterval(() => { an.getFloatTimeDomainData(buf); feed(buf, performance.now()); }, 16);
     mic.mode = 'minuterie';
     stop = () => { clearInterval(id); try { src.disconnect(); } catch (x) {} };
-  }
-  mic.close = () => { mic.onFrame = null; stop(); try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} try { ac.close(); } catch (e) {} };
+  };
+  try {
+    if (!ac.audioWorklet || typeof AudioWorkletNode === 'undefined') throw new Error('AudioWorklet absent');
+    await ac.audioWorklet.addModule('capteur.js?v=1');
+    const node = new AudioWorkletNode(ac, 'capteur', { numberOfInputs: 1, numberOfOutputs: 1, processorOptions: { frame: FRAME, hop: Math.round(ac.sampleRate / 60) } });
+    const mute = ac.createGain(); mute.gain.value = 0; // relié à la sortie, sans aucun son, pour que tous les navigateurs le fassent tourner
+    node.port.onmessage = e => feed(e.data.f, e.data.t);
+    src.connect(node); node.connect(mute); mute.connect(ac.destination);
+    mic.mode = 'capteur';
+    stop = () => { node.port.onmessage = null; try { src.disconnect(); node.disconnect(); mute.disconnect(); } catch (x) {} };
+    const t0 = performance.now();
+    const watch = setInterval(() => {
+      if (got > 0 || mic.mode !== 'capteur' || mic.closed) return clearInterval(watch);
+      if (ac.state === 'running' && performance.now() - t0 > 1500) { clearInterval(watch); timer(); }
+    }, 250);
+  } catch (e) { timer(); }
+  mic.close = () => { mic.closed = true; mic.onFrame = null; stop(); try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} try { ac.close(); } catch (e) {} };
   return mic;
 }
 
 // Ouvre le micro (à appeler directement depuis un clic) ; renvoie { ac, stream, det, onFrame, close }.
 async function openMic() {
   if (!window.isSecureContext) throw new Error("Le micro ne marche que sur une adresse https:// (ou en ouvrant le fichier avec Chrome).");
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("Ce navigateur ne donne pas accès au micro. Essaie avec Chrome.");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error(IOS ? "Ici, le micro n'est pas accessible : ouvre le jeu dans Safari." : "Ce navigateur ne donne pas accès au micro. Essaie avec Chrome.");
   const AC = window.AudioContext || window.webkitAudioContext;
   const ac = new AC();
   try { ac.resume(); } catch (e) {}
@@ -251,6 +262,9 @@ async function openMic() {
     const name = (e && e.name) || 'erreur';
     throw new Error(name === 'NotAllowedError'
       ? (app ? "Le micro a été refusé. Dans les réglages du téléphone : Applis › Louki › Autorisations › Micro, choisis « Autoriser », puis touche Jouer."
+             : IOS ? (navigator.standalone
+                 ? "Le micro a été refusé. Dans Réglages › Safari › Micro, choisis « Demander » ou « Autoriser », puis rouvre Louki."
+                 : "Le micro a été refusé. Touche « aA » à gauche de l'adresse › Réglages du site web › Micro › Autoriser, puis recharge la page.")
              : "Le micro a été refusé. Touche l'icône à gauche de l'adresse, autorise le micro, puis recharge la page.")
       : name === 'NotReadableError'
         ? "Le micro est occupé par une autre appli (appel, dictaphone…). Ferme-la, puis touche Jouer."

@@ -1,0 +1,16 @@
+{
+  "name": "Louki",
+  "short_name": "Louki",
+  "description": "Un chat court du parc aux toits de Paris et se pilote à la voix : un miaou pour sauter, une voix très grave pour s'écraser, très aiguë pour s'étirer.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1f1830",
+  "theme_color": "#1f1830",
+  "icons": [
+    { "src": "icones/louki-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icones/louki-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

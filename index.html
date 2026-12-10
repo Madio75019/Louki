@@ -6,6 +6,12 @@
 <title>Louki</title>
 <meta name="description" content="Un chat court sur un chemin et on le pilote à la voix : un miaou, il saute ; une voix très grave, il s'écrase ; une voix très aiguë, il s'étire.">
 <meta name="theme-color" content="#1f1830">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/louki-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Louki">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M3 3l5 4.5h8L21 3v10a9 9 0 0 1-18 0z%22 fill=%22%23f39c4b%22/%3E%3C/svg%3E">
 <link rel="stylesheet" href="fonts/fredoka.css">
 <style>
@@ -107,6 +113,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc)}
 <label class="exig" for="exig">Exigence<input id="exig" type="range" min="0.5" max="0.9" step="0.05" value="0.7"><output id="exigOut">normale</output></label>
 <button class="btn alt" id="recal" style="margin-bottom:14px">Refaire le réglage de ma voix</button>
 </details>
+<p class="mute" id="ios" hidden style="font-size:13px;margin:12px 0 0">Sur iPhone : touche <b>Partager</b> puis <b>«&nbsp;Sur l'écran d'accueil&nbsp;»</b> pour jouer en plein écran, comme une app.</p>
 <div class="links"><span id="record" class="mute"></span><a href="test-vocal.html">Test vocal</a></div>
 </div>
 </section>
@@ -137,7 +144,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc)}
 </div>
 </section>
 
-<script src="voix.js?v=8"></script>
-<script type="module" src="jeu.js?v=5"></script>
+<script src="voix.js?v=9"></script>
+<script type="module" src="jeu.js?v=6"></script>
 </body>
 </html>
