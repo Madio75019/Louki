@@ -58,6 +58,9 @@ function detectPitch(x, fs) {
 // La durée d'un cri se mesure tant que le volume reste à moins de DROP dB de son maximum : l'écho de la pièce ne compte pas.
 // Un son plus court que MIN_CRY, ou presque sans hauteur nette, est un choc (téléphone posé) : ignoré.
 const EARLY = 220, SHORT_X = 220, MIN_CRY = 80, DROP = 12, HOLD = 60, ONSET = 9, EXIG = 0.7;
+// La zone grave est un peu plus large que la zone aiguë (GRAVE) : une voix très grave est plus dure à tenir.
+// Une fois le chat écrasé ou étiré, il le reste tant que la voix ne revient pas d'au moins HYST demi-ton vers le miaou.
+const GRAVE = 0.1, HYST = 1;
 
 class VoiceDetector {
   constructor(sampleRate, frameLen) {
@@ -103,7 +106,7 @@ class VoiceDetector {
   }
   cuts() {
     const { n, l, h } = this.cal, e = this.exig;
-    return { lo: Math.min(n - e * (n - l), n - 1.5), hi: Math.max(n + e * (h - n), n + 1.5) };
+    return { lo: Math.min(n - Math.max(0.3, e - GRAVE) * (n - l), n - 2), hi: Math.max(n + e * (h - n), n + 1.5) };
   }
   process(frame, t) {
     const dt = this.lastT == null ? 16 : Math.max(1, Math.min(100, t - this.lastT));
@@ -158,7 +161,7 @@ class VoiceDetector {
     if (!this.cal || this.muted || this.dropped) return out; // l'écho d'un cri ne commande rien
     if (this.impact()) { if (this.action) { this.action = null; out.events.push({ type: 'release' }); } return out; } // un choc ne commande rien
     const { lo, hi } = this.cuts();
-    const z = m < lo ? 'low' : m > hi ? 'high' : 'mid';
+    const z = m < lo + (this.action === 'squash' ? HYST : 0) ? 'low' : m > hi - (this.action === 'stretch' ? HYST : 0) ? 'high' : 'mid';
     out.zone = z; this.zoneN[z]++;
     if (z === this.zone) this.run++; else { this.zone = z; this.run = 1; }
     if (this.run < 3) return out;
@@ -168,8 +171,9 @@ class VoiceDetector {
       const a = z === 'low' ? 'squash' : 'stretch';
       if (this.action !== a) { this.action = a; this.note(a, t, out, !this.confirmed); }
     }
-    // un miaou qui dure : le chat saute sans attendre la fin
-    if (z === 'mid' && !this.jumped && t - this.c0 >= EARLY && this.midly() && this.isCry()) this.jump(out, t);
+    // un miaou qui dure : le chat saute sans attendre la fin, sauf si la voix frôle le très grave ou le très aigu
+    // (elle est peut-être en train d'y aller : on attend la fin du cri pour trancher)
+    if (z === 'mid' && !this.jumped && t - this.c0 >= EARLY && m > lo + HYST && m < hi - HYST && this.midly() && this.isCry()) this.jump(out, t);
     return out;
   }
   // Le cri est retombé : un miaou (ou un cri très bref) fait sauter ; une pose en cours se relâche
