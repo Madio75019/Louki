@@ -6,7 +6,7 @@ const racine = new URL('../', import.meta.url);
 const www = new URL('www/', racine);
 rmSync(www, { recursive: true, force: true });
 mkdirSync(www);
-for (const f of ['voix.js', 'jeu.js']) cpSync(new URL(f, racine), new URL(f, www));
+for (const f of ['voix.js', 'capteur.js', 'jeu.js']) cpSync(new URL(f, racine), new URL(f, www));
 cpSync(new URL('fonts/', racine), new URL('fonts/', www), { recursive: true });
 
 const lien = '<a href="test-vocal.html">Test vocal</a>';
