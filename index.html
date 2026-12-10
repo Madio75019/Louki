@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chat vocal</title>
-<meta name="description" content="Un chat court sur un chemin et on le pilote à la voix : son grave, il s'écrase ; son aigu, il s'étire ; miaou rapide, il saute.">
+<meta name="description" content="Un chat court sur un chemin et on le pilote à la voix : un miaou, il saute ; une voix très grave, il s'écrase ; une voix très aiguë, il s'étire.">
 <meta name="theme-color" content="#1f1830">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M3 3l5 4.5h8L21 3v10a9 9 0 0 1-18 0z%22 fill=%22%23f39c4b%22/%3E%3C/svg%3E">
 <link rel="stylesheet" href="fonts/fredoka.css">
@@ -56,7 +56,7 @@ button,input{font:inherit}
 <div class="hud" id="hud" hidden><div class="lives" id="lives" aria-label="7 vies"></div><div class="dist" id="dist">0 m</div><button class="ibtn" id="pauseBtn" aria-label="Pause"><i></i></button></div>
 <div class="pop" id="pop" aria-live="polite"></div>
 <div class="zone-titre" id="zone" aria-live="polite"></div>
-<div class="vmeter" id="vmeter" hidden><div class="zone z-low" id="zl">grave</div><div class="zone z-mid" id="zm">normal</div><div class="zone z-high" id="zh">aigu</div><span class="dot" id="dot"></span></div>
+<div class="vmeter" id="vmeter" hidden><div class="zone z-low" id="zl">grave</div><div class="zone z-mid" id="zm">miaou</div><div class="zone z-high" id="zh">aigu</div><span class="dot" id="dot"></span></div>
 <div class="count" id="count" hidden></div>
 
 <style>
@@ -97,14 +97,14 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc)}
 <h1>Chat vocal</h1>
 <p class="mute" style="font-size:15px">Le chat file du parc aux toits de Paris : ta voix est la seule commande.</p>
 <ul class="moves">
-<li><i style="background:var(--acc)"></i><span><b>« Miaou ! » rapide</b> : il saute par-dessus le banc</span></li>
+<li><i style="background:var(--acc)"></i><span><b>« Miaou ! »</b>, ta voix normale : il saute par-dessus le banc</span></li>
 <li><i style="background:var(--low)"></i><span><b>Voix très grave</b>, tenue : il s'écrase sous la branche</span></li>
 <li><i style="background:var(--high)"></i><span><b>Voix très aiguë</b>, tenue : il s'étire entre les arbres</span></li>
 </ul>
 <button class="btn" id="play" disabled>Chargement…</button>
 <p class="err" id="err" role="alert" hidden></p>
 <details><summary>Réglages</summary>
-<label class="exig" for="exig">Exigence<input id="exig" type="range" min="0.3" max="0.75" step="0.05" value="0.5"><output id="exigOut">normale</output></label>
+<label class="exig" for="exig">Exigence<input id="exig" type="range" min="0.5" max="0.9" step="0.05" value="0.7"><output id="exigOut">normale</output></label>
 <button class="btn alt" id="recal" style="margin-bottom:14px">Refaire le réglage de ma voix</button>
 </details>
 <div class="links"><span id="record" class="mute"></span><a href="test-vocal.html">Test vocal</a></div>
@@ -137,7 +137,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc)}
 </div>
 </section>
 
-<script src="voix.js?v=5"></script>
-<script type="module" src="jeu.js?v=4"></script>
+<script src="voix.js?v=6"></script>
+<script type="module" src="jeu.js?v=5"></script>
 </body>
 </html>

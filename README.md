@@ -2,7 +2,7 @@
 
 Un chat court sans s'arrêter, et on le pilote uniquement à la voix :
 
-- **« miaou ! » rapide** : il saute (le saut part dès que le miaou retombe ; l'écho de la pièce ne compte pas) ;
+- **un miaou, avec ta voix normale** : il saute (dès que le miaou retombe, ou au bout d'un quart de seconde s'il dure ; l'écho de la pièce ne compte pas) ;
 - **voix très grave, tenue** : il s'écrase pour passer dessous ;
 - **voix très aiguë, tenue** : il s'étire pour passer entre deux obstacles.
 
@@ -35,7 +35,7 @@ Pour la fabriquer soi-même (Node 24, Java 21 et le SDK Android) : `npm install`
 - `src/atlas.js` : la texture des immeubles parisiens (façades, lucarnes, stores).
 - `src/outils.js` : petits outils partagés (matériaux, formes).
 - `jeu.js` : le même code empaqueté avec three.js, chargé par la page.
-- `voix.js` : la détection de la voix (hauteur du son, miaou rapide, chocs ignorés), partagée par le jeu et le test.
+- `voix.js` : la détection de la voix (hauteur du son, miaou, voix très grave ou très aiguë, chocs ignorés), partagée par le jeu et le test.
 - `test-vocal.html` : le test de la voix.
 - `fonts/` : la police Fredoka, intégrée pour que l'app marche sans connexion.
 - `capacitor.config.json`, `package.json`, `app/` : la fabrication de l'app Android (réglages, icônes, écran de démarrage).

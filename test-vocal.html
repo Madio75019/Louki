@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Test vocal du chat</title>
-<meta name="description" content="Prototype : le chat s'écrase avec un son grave, s'étire avec un son aigu et saute sur un « miaou ! » rapide.">
+<meta name="description" content="Prototype : le chat saute sur un miaou, s'écrase avec une voix très grave et s'étire avec une voix très aiguë.">
 <meta name="theme-color" content="#1f1830">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M3 3l5 4.5h8L21 3v10a9 9 0 0 1-18 0z%22 fill=%22%23f39c4b%22/%3E%3C/svg%3E">
 <link rel="stylesheet" href="fonts/fredoka.css">
@@ -84,7 +84,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc)}
 <ul class="moves">
 <li><i style="background:var(--low)"></i><span><b>Voix très grave</b>, tenue : il s'écrase</span></li>
 <li><i style="background:var(--high)"></i><span><b>Voix très aiguë</b>, tenue : il s'étire</span></li>
-<li><i style="background:var(--acc)"></i><span><b>« Miaou ! » rapide</b> : il saute</span></li>
+<li><i style="background:var(--acc)"></i><span><b>« Miaou ! »</b>, ta voix normale : il saute</span></li>
 </ul>
 <button id="go" class="btn">Activer le micro</button>
 <p class="mute" style="margin-top:12px"><a href="./" style="color:var(--acc)">Aller au jeu</a> · D'abord 20 secondes de réglage sur ta voix. Le son reste sur ton appareil : rien n'est enregistré ni envoyé.</p>
@@ -99,24 +99,24 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc)}
 <p class="mute">Le point bouge avec la hauteur de ta voix.</p>
 </div>
 <div id="live" class="view" hidden>
-<div class="meter"><div class="zone z-low" id="zl">grave</div><div class="zone z-mid" id="zm">normal</div><div class="zone z-high" id="zh">aigu</div><span id="dot" class="dot"></span></div>
+<div class="meter"><div class="zone z-low" id="zl">grave</div><div class="zone z-mid" id="zm">miaou</div><div class="zone z-high" id="zh">aigu</div><span id="dot" class="dot"></span></div>
 <div class="vol" aria-hidden="true"><i id="vol"></i></div>
 <ul class="counts"><li><b id="nJump">0</b>sauts</li><li><b id="nSquash">0</b>écrasés</li><li><b id="nStretch">0</b>étirés</li></ul>
 <p id="last" class="last">Essaie les trois sons. Le chat réagit à la hauteur de ta voix, pas aux mots.</p>
-<label class="exig" for="exig">Exigence<input id="exig" type="range" min="0.3" max="0.75" step="0.05" value="0.5"><output id="exigOut">normale</output></label>
+<label class="exig" for="exig">Exigence<input id="exig" type="range" min="0.5" max="0.9" step="0.05" value="0.7"><output id="exigOut">normale</output></label>
 <div class="row"><button id="recal" class="btn alt">Refaire le réglage</button><button id="newcat" class="btn alt">Changer de chat</button></div>
 <p id="voice" class="mute" style="margin-top:14px"></p>
 </div>
 </section>
 </main>
 
-<script src="voix.js?v=5"></script>
+<script src="voix.js?v=6"></script>
 
 <script>
 {
 const $ = id => document.getElementById(id);
 const NEED = 30;
-const K_CAL = 'chatvoix.reglage.v1', K_EX = 'chatvoix.exigence.v1';
+const K_CAL = 'chatvoix.reglage.v2', K_EX = 'chatvoix.exigence.v2';
 const COATS = [
   { name: 'Roux tigré', body: '#ee8a3c', dark: '#bd5f28', ear: ['#e27d33', '#e27d33'], tail: '#ee8a3c', tip: '#bd5f28', feet: '#ee8a3c', stripes: true },
   { name: 'Noir', body: '#2d2b38', ear: ['#2d2b38', '#2d2b38'], tail: '#2d2b38', tip: '#2d2b38', feet: '#2d2b38', rim: true },
@@ -126,9 +126,9 @@ const COATS = [
   { name: 'Tricolore', body: '#f7f2ea', ear: ['#ee8a3c', '#2d2b38'], tail: '#ee8a3c', tip: '#2d2b38', feet: '#f7f2ea', patches: [['#ee8a3c', -15, -64, 19], ['#2d2b38', 17, -34, 16], ['#ee8a3c', -12, -124, 13]] },
 ];
 const STEPS = [
-  { k: 'n', title: 'Fais ton miaou normal', hint: 'Avec ta voix de tous les jours.' },
-  { k: 'l', title: 'Ton miaou le plus grave', hint: 'Tiens le son, comme un gros matou.' },
-  { k: 'h', title: 'Ton miaou le plus aigu', hint: 'Tiens le son, comme un chaton.' },
+  { k: 'n', title: 'Ton miaou normal', hint: 'Miaule comme pour faire sauter le chat, plusieurs fois si besoin.' },
+  { k: 'l', title: 'Ton miaou le plus grave', hint: "Le plus bas possible, et tiens le son : c'est ce qui écrase le chat." },
+  { k: 'h', title: 'Ton miaou le plus aigu', hint: "Le plus haut possible, et tiens le son : c'est ce qui étire le chat." },
 ];
 const NAME = { jump: 'saut', squash: 'écrasé', stretch: 'étiré' };
 const store = {
@@ -138,10 +138,10 @@ const store = {
 const hz = s => Math.round(55 * 2 ** (s / 12));
 const sec = ms => (ms / 1000).toFixed(2).replace('.', ',');
 
-let ac = null, an = null, buf = null, det = null, lock = null;
+let mic = null, det = null, lock = null;
 let mode = 'intro', step = 0, vals = {}, waitEnd = false, next = null, stepT0 = 0, hinted = false, span = [0, 56];
 let exig = Number(store.get(K_EX));
-if (!(exig >= 0.3 && exig <= 0.75)) exig = 0.5;
+if (!(exig >= 0.5 && exig <= 0.9)) exig = 0.7;
 const counts = { jump: 0, squash: 0, stretch: 0 };
 let coatIx = Math.floor(Math.random() * COATS.length);
 
@@ -155,28 +155,12 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // ---- Démarrage du micro ----
 $('go').addEventListener('click', async () => {
   $('err').hidden = true;
-  if (!window.isSecureContext) return err("Le micro ne marche que sur une adresse https:// (ou en ouvrant le fichier avec Chrome).");
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return err("Ce navigateur ne donne pas accès au micro. Essaie avec Chrome.");
-  const AC = window.AudioContext || window.webkitAudioContext;
-  try { ac = new AC(); ac.resume(); } catch (e) { return err("Impossible de démarrer l'audio sur ce navigateur."); }
   const go = $('go'); go.disabled = true; go.textContent = 'Autorise le micro…';
-  let stream;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-  } catch (e) {
-    go.disabled = false; go.textContent = 'Activer le micro';
-    try { ac.close(); } catch (x) {}
-    ac = null;
-    return err(e && e.name === 'NotAllowedError'
-      ? "Le micro a été refusé. Touche l'icône à gauche de l'adresse, autorise le micro, puis recharge la page."
-      : "Impossible d'ouvrir le micro (" + ((e && e.name) || 'erreur') + ").");
-  }
-  if (ac.state !== 'running') { try { await ac.resume(); } catch (e) {} }
-  an = ac.createAnalyser(); an.fftSize = 2048; an.smoothingTimeConstant = 0;
-  ac.createMediaStreamSource(stream).connect(an);
-  buf = new Float32Array(an.fftSize);
-  det = new VoiceDetector(ac.sampleRate, an.fftSize);
-  det.exig = exig;
+  try { mic = await openMic(); }
+  catch (e) { go.disabled = false; go.textContent = 'Activer le micro'; return err(e.message); }
+  det = mic.det; det.exig = exig;
+  mic.onFrame = r => { for (const e of r.events) onEvent(e); ui(r); }; // 60 analyses par seconde, au rythme du son
+  window.__micro = mic; // pour les tests automatiques
   awake();
   const saved = store.get(K_CAL);
   if (saved && isFinite(saved.n) && isFinite(saved.l) && isFinite(saved.h)) goLive(saved); else startCal();
@@ -200,8 +184,8 @@ function finishStep() {
   const v = median(det.collect); det.collect = null;
   const k = STEPS[step].k;
   let msg = null;
-  if (k === 'l' && v > vals.n - 2.5) msg = 'Pas assez grave : exagère encore, plus bas !';
-  else if (k === 'h' && v < vals.n + 2.5) msg = 'Pas assez aigu : exagère encore, plus haut !';
+  if (k === 'l' && v > vals.n - 3) msg = 'Pas assez grave : va encore plus bas, le plus bas possible !';
+  else if (k === 'h' && v < vals.n + 5) msg = 'Pas assez aigu : va encore plus haut, le plus haut possible !';
   else { vals[k] = v; step++; }
   if (step === 3) {
     const cal = { n: vals.n, l: vals.l, h: vals.h };
@@ -221,7 +205,10 @@ function goLive(cal) {
   det.cal = cal; det.collect = null;
   if (det.sound) det.muted = true; // le son du réglage encore en cours ne compte pas
   show('live'); layoutMeter();
-  $('voice').textContent = `Ta voix : grave ${hz(cal.l)} Hz · normale ${hz(cal.n)} Hz · aiguë ${hz(cal.h)} Hz`;
+}
+function voiceLine() {
+  const cal = det.cal, { lo, hi } = det.cuts();
+  $('voice').textContent = `Ta voix : grave ${hz(cal.l)} Hz · miaou ${hz(cal.n)} Hz · aiguë ${hz(cal.h)} Hz. Le chat s'écrase sous ${hz(lo)} Hz et s'étire au-dessus de ${hz(hi)} Hz.`;
 }
 function layoutMeter() {
   const { l, h } = det.cal, { lo, hi } = det.cuts();
@@ -230,9 +217,10 @@ function layoutMeter() {
   $('zl').style.flexBasis = pct(lo) + '%';
   $('zm').style.flexBasis = (pct(hi) - pct(lo)) + '%';
   $('zh').style.flexBasis = (100 - pct(hi)) + '%';
+  voiceLine();
 }
 const ex = $('exig');
-function exOut() { $('exigOut').textContent = exig < 0.42 ? 'facile' : exig < 0.6 ? 'normale' : 'difficile'; }
+function exOut() { $('exigOut').textContent = exig < 0.62 ? 'facile' : exig < 0.8 ? 'normale' : 'difficile'; }
 ex.value = exig; exOut();
 ex.addEventListener('input', () => {
   exig = Number(ex.value); store.set(K_EX, exig); exOut();
@@ -267,7 +255,7 @@ function onEvent(e) {
 }
 function lastLine(e) {
   if (!e.seq.length) {
-    const why = e.dur < MIN_CRY ? 'trop court : un choc, pas une voix' : e.dur <= SHORT.mid ? 'un bruit plutôt qu\'un cri' : 'trop long pour un saut, ni assez grave ni assez aigu';
+    const why = e.dur < MIN_CRY ? 'trop court : un choc, pas une voix' : 'un bruit plutôt qu\'un miaou';
     $('last').textContent = `Dernier son : ${sec(e.dur)} s → rien (${why}).`;
     return;
   }
@@ -424,17 +412,10 @@ function draw(t) {
 }
 
 // ---- Boucle principale ----
-let last = performance.now(), lastProc = 0;
+let last = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(0.033, Math.max(0, (now - last) / 1000)); last = now;
-  if (an && det && now - lastProc >= 14) {
-    lastProc = now;
-    an.getFloatTimeDomainData(buf);
-    const r = det.process(buf, now);
-    for (const e of r.events) onEvent(e);
-    ui(r);
-  }
   cat.update(dt);
   if (mode === 'live') travel += dt * 5.5;
   draw(now / 1000);
