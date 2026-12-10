@@ -1,6 +1,6 @@
 {
-  "appId": "io.github.madio75019.chatvocal",
-  "appName": "Chat vocal",
+  "appId": "io.github.madio75019.louki",
+  "appName": "Louki",
   "webDir": "www",
   "android": {
     "backgroundColor": "#1f1830"

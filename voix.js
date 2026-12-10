@@ -250,7 +250,7 @@ async function openMic() {
     const app = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
     const name = (e && e.name) || 'erreur';
     throw new Error(name === 'NotAllowedError'
-      ? (app ? "Le micro a été refusé. Dans les réglages du téléphone : Applis › Chat vocal › Autorisations › Micro, choisis « Autoriser », puis touche Jouer."
+      ? (app ? "Le micro a été refusé. Dans les réglages du téléphone : Applis › Louki › Autorisations › Micro, choisis « Autoriser », puis touche Jouer."
              : "Le micro a été refusé. Touche l'icône à gauche de l'adresse, autorise le micro, puis recharge la page.")
       : name === 'NotReadableError'
         ? "Le micro est occupé par une autre appli (appel, dictaphone…). Ferme-la, puis touche Jouer."
