@@ -1,5 +1,5 @@
 # Fabrique l'app Android de test à chaque mise à jour du jeu,
-# puis la met en téléchargement : https://github.com/Madio75019/chat-vocal/releases/latest/download/chat-vocal.apk
+# puis la met en téléchargement : https://github.com/Madio75019/Louki/releases/latest/download/Louki.apk
 name: App Android
 
 on:
@@ -71,9 +71,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk chat-vocal.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk Louki.apk
           gh release delete test --yes --cleanup-tag || true
-          gh release create test chat-vocal.apk \
+          gh release create test Louki.apk \
             --target "${{ github.sha }}" \
             --title "Version de test n°${{ github.run_number }}" \
-            --notes "Sur le téléphone Android : télécharge chat-vocal.apk ci-dessous, ouvre-le et accepte l'installation."
+            --notes "Sur le téléphone Android : télécharge Louki.apk ci-dessous, ouvre-le et accepte l'installation."
