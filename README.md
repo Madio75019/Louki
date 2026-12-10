@@ -1,10 +1,18 @@
 # Chat vocal
 
-Un chat court dans un parc au coucher du soleil, et on le pilote uniquement à la voix :
+Un chat court sans s'arrêter, et on le pilote uniquement à la voix :
 
-- **cri bref** : il saute (banc, haie, hérisson) ;
-- **voix très grave, tenue** : il s'écrase (branche basse, guirlande de fanions) ;
-- **voix très aiguë, tenue** : il s'étire (deux arbres serrés, portillon).
+- **« miaou ! » rapide** : il saute (le saut part dès que le miaou retombe ; l'écho de la pièce ne compte pas) ;
+- **voix très grave, tenue** : il s'écrase pour passer dessous ;
+- **voix très aiguë, tenue** : il s'étire pour passer entre deux obstacles.
+
+La course traverse trois décors, puis recommence : le parc au coucher du soleil (220 m), une rue de Paris à l'heure bleue (260 m), puis les toits la nuit (300 m). Chaque décor a ses obstacles :
+
+| | sauter | s'écraser | s'étirer |
+|---|---|---|---|
+| Parc | banc, haie, hérisson | branche basse, fanions | deux arbres, portillon |
+| Rue | flaque, cageots, trottinette | barrière de chantier, guirlande | barrières, poubelles |
+| Toits | pigeons, géraniums, fenêtre de toit | linge qui sèche, conduit | cheminées, lucarnes |
 
 Le chat a 7 vies, un poisson doré en rend une, et à partir de 200 m les obstacles arrivent en enchaînements.
 
@@ -21,9 +29,13 @@ Pour la fabriquer soi-même (Node 24, Java 21 et le SDK Android) : `npm install`
 ## Fichiers
 
 - `index.html` : la page du jeu (menus, vies, jauge de voix).
-- `src/jeu.js` : le code du jeu (3D avec three.js) ; `npm run jeu` le réempaquette dans `jeu.js`.
+- `src/jeu.js` : le déroulement du jeu (le chat, la voix, les vies, les menus) ; `npm run jeu` réempaquette tout le dossier `src` dans `jeu.js`.
+- `src/decors.js` : les trois décors (ciel, lumières, sols, objets) et le passage de l'un à l'autre.
+- `src/obstacles.js` : les obstacles de chaque décor et ce qu'il faut faire pour les passer.
+- `src/atlas.js` : la texture des immeubles parisiens (façades, lucarnes, stores).
+- `src/outils.js` : petits outils partagés (matériaux, formes).
 - `jeu.js` : le même code empaqueté avec three.js, chargé par la page.
-- `voix.js` : la détection de la voix (hauteur du son, cri bref, chocs ignorés), partagée par le jeu et le test.
+- `voix.js` : la détection de la voix (hauteur du son, miaou rapide, chocs ignorés), partagée par le jeu et le test.
 - `test-vocal.html` : le test de la voix.
 - `fonts/` : la police Fredoka, intégrée pour que l'app marche sans connexion.
 - `capacitor.config.json`, `package.json`, `app/` : la fabrication de l'app Android (réglages, icônes, écran de démarrage).

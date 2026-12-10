@@ -4,12 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Test vocal du chat</title>
-<meta name="description" content="Prototype : le chat s'écrase avec un son grave, s'étire avec un son aigu et saute sur un cri bref.">
+<meta name="description" content="Prototype : le chat s'écrase avec un son grave, s'étire avec un son aigu et saute sur un « miaou ! » rapide.">
 <meta name="theme-color" content="#1f1830">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M3 3l5 4.5h8L21 3v10a9 9 0 0 1-18 0z%22 fill=%22%23f39c4b%22/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fonts/fredoka.css">
 <style>
 /* VOICE   joueur et chaleureux : un petit jeu de poche au crépuscule
    IDEA    un écran d'arcade : la scène en haut, la « manette vocale » en bas
@@ -86,7 +84,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc)}
 <ul class="moves">
 <li><i style="background:var(--low)"></i><span><b>Voix très grave</b>, tenue : il s'écrase</span></li>
 <li><i style="background:var(--high)"></i><span><b>Voix très aiguë</b>, tenue : il s'étire</span></li>
-<li><i style="background:var(--acc)"></i><span><b>Cri très bref</b>, un « mia ! » sec : il saute</span></li>
+<li><i style="background:var(--acc)"></i><span><b>« Miaou ! » rapide</b> : il saute</span></li>
 </ul>
 <button id="go" class="btn">Activer le micro</button>
 <p class="mute" style="margin-top:12px"><a href="./" style="color:var(--acc)">Aller au jeu</a> · D'abord 20 secondes de réglage sur ta voix. Le son reste sur ton appareil : rien n'est enregistré ni envoyé.</p>
@@ -112,7 +110,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc)}
 </section>
 </main>
 
-<script src="voix.js?v=3"></script>
+<script src="voix.js?v=5"></script>
 
 <script>
 {
@@ -269,7 +267,7 @@ function onEvent(e) {
 }
 function lastLine(e) {
   if (!e.seq.length) {
-    const why = e.dur < MIN_CRY ? 'trop court : un choc, pas une voix' : e.dur <= SHORT ? 'un bruit plutôt qu\'un cri' : 'trop long pour un saut, ni assez grave ni assez aigu';
+    const why = e.dur < MIN_CRY ? 'trop court : un choc, pas une voix' : e.dur <= SHORT.mid ? 'un bruit plutôt qu\'un cri' : 'trop long pour un saut, ni assez grave ni assez aigu';
     $('last').textContent = `Dernier son : ${sec(e.dur)} s → rien (${why}).`;
     return;
   }

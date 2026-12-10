@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chat vocal</title>
-<meta name="description" content="Un chat court sur un chemin et on le pilote à la voix : son grave, il s'écrase ; son aigu, il s'étire ; cri bref, il saute.">
+<meta name="description" content="Un chat court sur un chemin et on le pilote à la voix : son grave, il s'écrase ; son aigu, il s'étire ; miaou rapide, il saute.">
 <meta name="theme-color" content="#1f1830">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M3 3l5 4.5h8L21 3v10a9 9 0 0 1-18 0z%22 fill=%22%23f39c4b%22/%3E%3C/svg%3E">
 <link rel="stylesheet" href="fonts/fredoka.css">
@@ -46,11 +46,16 @@ button,input{font:inherit}
 .count[hidden]{display:none}
 .count span{animation:tick 1s ease-out forwards}
 .count span.word{font-size:.55em}
+#fondu{position:fixed;inset:0;background:#1f1830;opacity:0;transition:opacity .5s ease-out;pointer-events:none}
+.zone-titre{position:fixed;left:0;right:0;top:calc(66px + env(safe-area-inset-top));text-align:center;font-weight:600;font-size:22px;letter-spacing:.03em;color:#fff;text-shadow:0 2px 0 rgba(30,16,50,.45);opacity:0;transform:translateY(-8px);transition:opacity .6s,transform .6s;pointer-events:none}
+.zone-titre.on{opacity:1;transform:none}
 @keyframes tick{0%{transform:scale(1.4);opacity:0}20%{transform:scale(1);opacity:1}80%{opacity:1}100%{opacity:0}}
 </style>
-<canvas id="game" aria-label="Le chat court sur le chemin du parc, au coucher du soleil"></canvas>
+<canvas id="game" aria-label="Le chat court dans le parc, dans une rue de Paris puis sur les toits"></canvas>
+<div id="fondu"></div>
 <div class="hud" id="hud" hidden><div class="lives" id="lives" aria-label="7 vies"></div><div class="dist" id="dist">0 m</div><button class="ibtn" id="pauseBtn" aria-label="Pause"><i></i></button></div>
 <div class="pop" id="pop" aria-live="polite"></div>
+<div class="zone-titre" id="zone" aria-live="polite"></div>
 <div class="vmeter" id="vmeter" hidden><div class="zone z-low" id="zl">grave</div><div class="zone z-mid" id="zm">normal</div><div class="zone z-high" id="zh">aigu</div><span class="dot" id="dot"></span></div>
 <div class="count" id="count" hidden></div>
 
@@ -90,9 +95,9 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc)}
 <section class="sheet" id="menu">
 <div class="card">
 <h1>Chat vocal</h1>
-<p class="mute" style="font-size:15px">Le chat court tout seul : ta voix est la seule commande.</p>
+<p class="mute" style="font-size:15px">Le chat file du parc aux toits de Paris : ta voix est la seule commande.</p>
 <ul class="moves">
-<li><i style="background:var(--acc)"></i><span><b>Cri très bref</b> (« mia ! ») : il saute par-dessus le banc</span></li>
+<li><i style="background:var(--acc)"></i><span><b>« Miaou ! » rapide</b> : il saute par-dessus le banc</span></li>
 <li><i style="background:var(--low)"></i><span><b>Voix très grave</b>, tenue : il s'écrase sous la branche</span></li>
 <li><i style="background:var(--high)"></i><span><b>Voix très aiguë</b>, tenue : il s'étire entre les arbres</span></li>
 </ul>
@@ -132,7 +137,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc)}
 </div>
 </section>
 
-<script src="voix.js?v=3"></script>
-<script type="module" src="jeu.js?v=2"></script>
+<script src="voix.js?v=5"></script>
+<script type="module" src="jeu.js?v=4"></script>
 </body>
 </html>
