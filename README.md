@@ -24,7 +24,7 @@ Trois décors alternent : le parc au coucher du soleil (220 m), une rue de Paris
 
 | | sauter | s'écraser | s'étirer |
 |---|---|---|---|
-| Parc | banc, haie, hérisson | branche basse, fanions | deux arbres, portillon |
+| Parc | banc, haie, teckel | branche basse, fanions | deux arbres, portillon |
 | Rue | flaque, cageots, trottinette | barrière de chantier, guirlande | barrières, poubelles |
 | Toits | pigeons, géraniums, fenêtre de toit | linge qui sèche, conduit | cheminées, lucarnes |
 
