@@ -10,7 +10,7 @@ export const KINDS = {
   // le parc
   banc:        { zone: 'parc', need: 'jump',    len: 0.34, h: 0.27 },
   haie:        { zone: 'parc', need: 'jump',    len: 0.38, h: 0.26 },
-  teckel:      { zone: 'parc', need: 'jump',    len: 0.26, h: 0.27 },
+  teckel:      { zone: 'parc', need: 'jump',    len: 0.26, h: 0.28 },
   branche:     { zone: 'parc', need: 'squash',  len: 0.14, bottom: 0.47 },
   fanions:     { zone: 'parc', need: 'squash',  len: 0.06, bottom: 0.5 },
   arbres:      { zone: 'parc', need: 'stretch', len: 0.34, gap: 0.27 },
@@ -44,7 +44,7 @@ BY_ZONE.cimetiere = { jump: ['banc', 'haie', 'teckel', 'chrysanthemes'], squash:
 const MAT = {
   wood: toon('#b97b4b'), wood2: toon('#a96c40'), metal: toon('#3b3447'), trunk: trunkMat,
   paint: toon('#f4ece0'), rail: toon('#ddd0bd'), post: toon('#4a3f5c'), orange: toon('#f39c4b'),
-  roux: toon('#b8662c'), fauve: toon('#7c3e17'), collier: toon('#d1364b'), black: toon('#1b1226'),
+  black: toon('#1b1226'),
   gold: toon('#ffc93c', { emissive: new THREE.Color('#ff9d1a'), emissiveIntensity: 0.55 }),
   rope: toon('#efe7f7'), vc: toonVC(), glow: new THREE.MeshBasicMaterial({ color: '#ffd27e' }),
   bulbs: new THREE.MeshBasicMaterial({ vertexColors: true }),
@@ -93,33 +93,50 @@ export const BUILD = {
     mesh(fl, toon('#ff9ec9'), 0, 0, 0, 1, 1, 1, g, false);
     return g;
   },
-  teckel() { // teckel roux, planté en travers de l'allée : il faut sauter par-dessus
+  teckel() { // teckel à poil long, noir et feu, en version mignonne ; planté en travers de l'allée, il faut sauter par-dessus
+    const NOIR = '#3b3035', POIL = '#54453f', FEU = '#c47a3f', CREME = '#8a6a55';
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.position.z = -0.13;
-    const tronc = mesh(GEO_TECKEL || (GEO_TECKEL = new THREE.CapsuleGeometry(0.085, 0.42, 6, 14)), MAT.roux, -0.02, 0.18, 0, 1, 1, 1, body); tronc.rotation.z = Math.PI / 2;
-    mesh(G.sph, MAT.roux, 0.19, 0.18, 0, 0.12, 0.1, 0.095, body); // poitrail
-    for (const x of [-0.2, 0.19]) for (const z of [-0.05, 0.05]) { // pattes courtes
-      mesh(G.cyl, MAT.roux, x, 0.06, z, 0.026, 0.12, 0.026, body);
-      mesh(G.sph, MAT.fauve, x + 0.015, 0.012, z, 0.032, 0.014, 0.028, body);
+    const corps = [], cyl = G.cylLo, sph = G.sphLo;
+    corps.push([GEO_TECKEL || (GEO_TECKEL = new THREE.CapsuleGeometry(0.09, 0.42, 6, 14)), M4(-0.02, 0.19, 0, 1, 1, 1, 0, 0, Math.PI / 2), NOIR]);
+    corps.push([sph, M4(0.19, 0.185, 0, 0.12, 0.105, 0.1), NOIR], [sph, M4(0.29, 0.16, 0, 0.055, 0.075, 0.065), CREME]); // poitrail, jabot
+    for (let i = 0; i < 9; i++) for (const z of [-0.055, 0.055]) // franges du ventre (poil long)
+      corps.push([G.ico, M4(-0.24 + i * 0.055, 0.1 + (i % 2) * 0.008, z, 0.045, 0.03, 0.022, 0, 0, rand(-0.3, 0.3)), i % 3 ? POIL : NOIR]);
+    for (const [x, avant] of [[0.2, 1], [-0.21, 0]]) for (const z of [-0.055, 0.055]) { // pattes : haut noir, bas feu
+      corps.push([cyl, M4(x, 0.1, z, 0.032, 0.07, 0.032), NOIR], [cyl, M4(x + 0.005, 0.045, z, 0.028, 0.06, 0.028), FEU], [sph, M4(x + 0.02, 0.014, z, 0.036, 0.016, 0.03), FEU]);
+      if (!avant) corps.push([sph, M4(x - 0.02, 0.15, z * 1.2, 0.05, 0.05, 0.025), FEU]); // cuisses feu
     }
-    mesh(G.sph, MAT.roux, 0.29, 0.24, 0, 0.06, 0.075, 0.058, body); // cou
-    const collier = mesh(GEO_COLLIER || (GEO_COLLIER = new THREE.TorusGeometry(1, 0.2, 6, 16)), MAT.collier, 0.29, 0.245, 0, 0.062, 0.062, 0.062, body); collier.rotation.y = Math.PI / 2;
-    mesh(G.sph, MAT.gold, 0.3, 0.18, 0.055, 0.012, 0.016, 0.006, body, false); // médaille
-    const tete = new THREE.Group(); tete.position.set(0.36, 0.29, 0); body.add(tete);
-    mesh(G.sph, MAT.roux, 0, 0, 0, 0.075, 0.07, 0.066, tete);
-    const museau = mesh(G.cyl, MAT.roux, 0.095, -0.02, 0, 0.034, 0.11, 0.03, tete); museau.rotation.z = -Math.PI / 2;
-    mesh(G.sph, MAT.black, 0.152, -0.015, 0, 0.019, 0.016, 0.019, tete, false); // truffe
+    corps.push([sph, M4(0.29, 0.255, 0, 0.065, 0.08, 0.062), NOIR]); // cou
+    for (let i = 0; i < 5; i++) corps.push([G.ico, M4(0.3 + rand(-0.01, 0.02), 0.2 - i * 0.025, rand(-0.03, 0.03), 0.035, 0.03, 0.04), i % 2 ? CREME : POIL]); // jabot frangé
+    corps.push([GEO_COLLIER || (GEO_COLLIER = new THREE.TorusGeometry(1, 0.2, 6, 16)), M4(0.29, 0.26, 0, 0.064, 0.064, 0.064, 0, Math.PI / 2, 0), '#d1364b'], [sph, M4(0.3, 0.195, 0.056, 0.013, 0.017, 0.006), '#ffc93c']);
+    const tronc = vc(corps, body, true);
+    // la tête : grosse, penchée, avec de grands yeux brillants, des sourcils feu et une petite langue
+    const tete = new THREE.Group(); tete.position.set(0.38, 0.35, 0); tete.scale.setScalar(1.28); body.add(tete);
+    const t = [[sph, M4(0, 0, 0, 0.088, 0.082, 0.08), NOIR], [sph, M4(0.075, -0.03, 0, 0.065, 0.042, 0.045), FEU], [sph, M4(0.148, -0.022, 0, 0.021, 0.018, 0.023), '#141016'], [sph, M4(0.105, -0.06, 0, 0.016, 0.008, 0.013), '#ff8fa3']];
     for (const z of [-1, 1]) {
-      mesh(G.sph, MAT.black, 0.05, 0.022, z * 0.042, 0.013, 0.015, 0.011, tete, false); // yeux
-      const o = mesh(G.sph, MAT.fauve, -0.01, -0.035, z * 0.066, 0.034, 0.07, 0.013, tete); o.rotation.x = z * 0.25; // oreilles tombantes
+      t.push([sph, M4(0.04, -0.042, z * 0.045, 0.032, 0.026, 0.022), FEU]); // joues
+      t.push([sph, M4(0.05, 0.042, z * 0.035, 0.015, 0.01, 0.014), FEU]); // sourcils
+      t.push([sph, M4(0.056, 0.012, z * 0.04, 0.025, 0.028, 0.021), '#120d12']); // grands yeux
     }
+    vc(t, tete, false);
+    const brille = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    for (const z of [-1, 1]) { mesh(sph, brille, 0.076, 0.026, z * 0.046, 0.009, 0.009, 0.007, tete, false); mesh(sph, brille, 0.078, 0.008, z * 0.05, 0.004, 0.004, 0.004, tete, false); } // reflets des yeux
+    mesh(sph, brille, 0.157, -0.014, 0, 0.005, 0.004, 0.006, tete, false); // reflet de la truffe
+    const oreilles = [];
+    for (const z of [-1, 1]) { // longues oreilles frangées
+      const o = new THREE.Group(); o.position.set(-0.01, 0.025, z * 0.072); tete.add(o);
+      vc([[sph, M4(0, -0.05, 0, 0.045, 0.075, 0.016), NOIR], [G.ico, M4(-0.008, -0.115, 0, 0.04, 0.045, 0.015), POIL], [G.ico, M4(0.012, -0.14, 0, 0.03, 0.035, 0.013), NOIR]], o, true);
+      o.rotation.x = z * 0.22; oreilles.push(o);
+    }
+    // la queue en panache
     const queue = new THREE.Group(); queue.position.set(-0.3, 0.22, 0); body.add(queue);
-    const q = mesh(G.cone, MAT.roux, 0, 0.09, 0, 0.018, 0.19, 0.018, queue); q.rotation.z = 0.35;
-    queue.rotation.z = 0.55;
-    g.userData.anim = t => {
-      queue.rotation.x = Math.sin(t * 13) * 0.55; // il remue la queue
-      tete.rotation.y = -0.55 + Math.sin(t * 1.4) * 0.22; // et regarde le chat arriver
-      tete.rotation.z = Math.sin(t * 2.1) * 0.06;
-      tronc.scale.x = tronc.scale.z = 1 + Math.sin(t * 5) * 0.03; // il respire
+    vc([[sph, M4(-0.06, 0.01, 0, 0.075, 0.035, 0.032), NOIR], [G.ico, M4(-0.13, 0.02, 0, 0.075, 0.048, 0.04), POIL], [G.ico, M4(-0.21, 0.035, 0, 0.068, 0.045, 0.036), NOIR],
+        [G.ico, M4(-0.27, 0.055, 0, 0.045, 0.034, 0.028), POIL], [G.ico, M4(-0.12, -0.025, 0, 0.06, 0.03, 0.03), POIL], [G.ico, M4(-0.2, -0.012, 0, 0.05, 0.026, 0.026), POIL]], queue, true);
+    queue.rotation.z = -0.3;
+    g.userData.anim = k => {
+      queue.rotation.y = Math.sin(k * 12) * 0.5; // il remue la queue
+      tete.rotation.set(0.25 + Math.sin(k * 1.1) * 0.12, -1.0 + Math.sin(k * 1.4) * 0.15, Math.sin(k * 2.3) * 0.04); // tête penchée, il regarde le chat
+      for (const o of oreilles) o.rotation.z = Math.sin(k * 3 + o.position.z) * 0.08;
+      tronc.scale.y = 1 + Math.sin(k * 5) * 0.012; // il respire
     };
     return g;
   },
