@@ -2,8 +2,9 @@
 // Source du jeu ; le fichier jeu.js à la racine est cette source empaquetée avec three.js (esbuild).
 import * as THREE from 'three';
 import { rnd, rand, clamp, toon, glowTex, canvasTex, G, mesh } from './outils.js';
-import { creerDecors, titreZone, debutZone } from './decors.js';
+import { creerDecors, debutZone, PARCOURS, debutEtape } from './decors.js';
 import { KINDS, BY_ZONE, BUILD } from './obstacles.js';
+import { creerMusique } from './musique.js';
 
 // ======================= Réglages et stockage =======================
 const $ = id => document.getElementById(id);
@@ -11,7 +12,7 @@ const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
 };
-const K_CAL = 'chatvoix.reglage.v2', K_EX = 'chatvoix.exigence.v2', K_REC = 'chatvoix.record.v1';
+const K_CAL = 'chatvoix.reglage.v2', K_EX = 'chatvoix.exigence.v2', K_REC = 'chatvoix.record.v1', K_MUS = 'louki.musique.v1';
 const NEED = 30;
 
 const COATS = [
@@ -32,7 +33,7 @@ const STEPS = [
 const CAT_H = 0.8, CAT_W = 0.395, CAT_DEPTH = 0.3, JUMP_H = 0.7, JUMP_T = 0.7;
 const SPAWN_D = 34, MAX_LIVES = 7, COMBO_FROM = 200, TRIPLE_FROM = 450;
 const HINTS = { jump: ['Miaou !', '#f39c4b'], squash: ['Très grave !', '#7aa4ff'], stretch: ['Très aigu !', '#ef6fae'] };
-const INTRO = ['banc', 'branche', 'arbres'];
+const INTRO = ['portail', 'banc', 'branche']; // le portail des Buttes-Chaumont ouvre toujours la course
 const PAIRS = [['squash', 'stretch'], ['stretch', 'squash'], ['squash', 'jump'], ['jump', 'squash'], ['stretch', 'jump'], ['jump', 'stretch'], ['jump', 'jump'], ['squash', 'squash', 'squash'], ['stretch', 'stretch', 'stretch']];
 const TRIPLES = [['squash', 'jump', 'stretch'], ['stretch', 'squash', 'jump'], ['jump', 'stretch', 'squash'], ['squash', 'stretch', 'squash']];
 
@@ -322,7 +323,9 @@ async function ensureMic() {
   $('err').hidden = true;
   const btn = $('play'); btn.disabled = true; btn.textContent = 'Autorise le micro…';
   try {
+    if (musique) musique.stop();
     mic = await openMic(); mic.det.exig = exig; mic.onFrame = onFrame; awake();
+    musique = creerMusique(mic.ac); // même horloge que le micro
     const saved = store.get(K_CAL); if (validCal(saved)) mic.det.cal = saved;
     return true;
   }
@@ -394,7 +397,25 @@ function voiceUI(r) {
   } else if (!$('vmeter').hidden) dot($('dot'), r.st, span[0], span[1], r.zone);
 }
 // Chaque analyse du micro (60 par seconde, au rythme du son, même si l'image ralentit)
-function onFrame(r) { for (const e of r.events) onVoice(e); voiceUI(r); }
+function onFrame(r) {
+  for (const e of r.events) onVoice(e);
+  voiceUI(r);
+  if (musique && musique.playing) {
+    // le joueur fait un son : la musique s'efface ; il se tait : elle revient, sans que le micro la prenne pour un nouveau son
+    if (r.sound && !ducked) { ducked = true; musique.duck(true); }
+    else if (!r.sound && ducked) { ducked = false; mic.det.holdFloor(1800); musique.duck(false); }
+    // le micro entend trop la musique (téléphone à fond) : elle baisse d'elle-même
+    else if (!r.sound && musique.stable && r.floor > -48) musique.baisser();
+  }
+}
+// Musique de fond pendant la course seulement (pas pendant le réglage de la voix, la pause ou les menus)
+let musique = null, ducked = false, musicOn = store.get(K_MUS) !== false;
+function syncMusique() {
+  if (!musique) return;
+  const want = musicOn && (state === 'play' || state === 'count');
+  if (want && !musique.playing) { ducked = false; musique.start(); }
+  else if (!want && musique.playing) musique.stop();
+}
 function onVoice(e) {
   if (e.type === 'end') {
     if (state === 'cal' && waitEnd) { waitEnd = false; setTimeout(nextStep, 450); }
@@ -443,6 +464,7 @@ function addObstacle(kind, need, d, hint) {
 }
 function spawn(d) {
   const i = run.spawned++, zone = world.zoneAt(world.zd + d); // le décor où l'obstacle apparaîtra
+  const kinds = BY_ZONE[PARCOURS[world.etapeAt(world.zd + d)].cimetiere ? 'cimetiere' : zone];
   let needs, hint = i < 6, combo = false;
   if (i < INTRO.length) needs = [KINDS[INTRO[i]].need];
   else if (run.dist >= COMBO_FROM && Math.random() < 0.25 + 0.25 * clamp((run.dist - COMBO_FROM) / 400, 0, 1)) {
@@ -452,7 +474,7 @@ function spawn(d) {
   let x = d;
   needs.forEach((need, j) => {
     if (j > 0) x += innerGap(needs[j - 1], need) * run.v;
-    const list = BY_ZONE[zone][need], kind = i < INTRO.length ? INTRO[i] : list[rnd(list.length)];
+    const list = kinds[need], kind = i < INTRO.length ? INTRO[i] : list[rnd(list.length)];
     addObstacle(kind, need, x, hint || !run.seen.has(kind)); // un nouvel obstacle est toujours annoncé
     run.seen.add(kind); run.needs.push(need);
   });
@@ -528,7 +550,10 @@ function countdown(dt) {
     s.textContent = ['3', '2', '1', 'Miaou !'][n]; if (n === 3) s.className = 'word';
     c.replaceChildren(s); c.hidden = false;
   }
-  if (countT >= 3) { state = 'play'; setTimeout(() => { if (state !== 'count') $('count').hidden = true; }, 900); }
+  if (countT >= 3) {
+    state = 'play'; setTimeout(() => { if (state !== 'count') $('count').hidden = true; }, 900);
+    if (run.dist < 1) titreEtape(world.etapeAt(world.zd + 1)); // au départ : « Parc des Buttes-Chaumont »
+  }
 }
 
 // ======================= Boutons =======================
@@ -575,6 +600,7 @@ function loop(now) {
   const dt = Math.min(0.033, Math.max(0, (now - last) / 1000)), t = now / 1000; last = now;
   adapt(now - lastFrame); lastFrame = now;
   cat.update(dt);
+  syncMusique();
   if (state === 'count') countdown(dt);
   else if (state === 'play' && !test.figer) step(dt, t);
   if (run.shake > 0) run.shake -= dt;
@@ -584,7 +610,7 @@ function loop(now) {
     o.mesh.position.z = -o.d;
     if (o.mesh.userData.anim) o.mesh.userData.anim(t);
     if (o.label) {
-      o.label.position.set(0, 1.3, -o.d);
+      o.label.position.set(0, (KINDS[o.kind] && KINDS[o.kind].labelY) || 1.3, -o.d);
       o.label.material.opacity = o.done || o.d < 0.4 ? 0 : clamp((15 - o.d) / 4, 0, 1);
     }
   }
@@ -600,21 +626,26 @@ function loop(now) {
   else if (camera.view && camera.view.enabled) camera.clearViewOffset(); camera.lookAt(lookAt.x, lookAt.y + jh * 0.3, lookAt.z);
   renderer.render(scene, camera);
 }
-// Nom du décor qui commence (« La rue », « Les toits, la nuit »…)
+// Nom de l'étape qui commence (« Parc des Buttes-Chaumont », « Quartier Jourdain »…)
 let zoneT = 0;
-world.onZone = z => {
-  if (state !== 'play') return;
+function titreEtape(e) {
   const el = $('zone'); clearTimeout(zoneT);
-  el.textContent = titreZone(z); el.className = 'zone-titre'; void el.offsetWidth; el.className = 'zone-titre on';
-  zoneT = setTimeout(() => { el.className = 'zone-titre'; }, 2600);
-};
+  el.textContent = PARCOURS[e].nom; el.className = 'zone-titre'; void el.offsetWidth; el.className = 'zone-titre on';
+  zoneT = setTimeout(() => { el.className = 'zone-titre'; }, 2800);
+}
+world.onZone = (z, e) => { if (state === 'play') titreEtape(e); };
 // Pour les tests automatiques : état du jeu, et « aller » directement à un décor
 const test = { figer: false };
 window.__jeu = {
-  run, cat, world, renderer, voice: onVoice, get state() { return state; }, get mic() { return mic; }, test,
+  run, cat, world, renderer, voice: onVoice, get state() { return state; }, get mic() { return mic; }, get musique() { return musique; }, test,
   pelage(i) { coatIx = i; paintCat(i); },
   montrer(kind, d = 3) { clearObstacles(); addObstacle(kind, KINDS[kind] ? KINDS[kind].need : 'fish', d, false); test.figer = true; },
   aller(z, avant = -2) { clearObstacles(); world.reset(debutZone(z, 1) - avant); run.lastD = 0; run.gap = 8; },
+  etape(i, avant = -2) { clearObstacles(); world.reset(debutEtape(i) - avant); run.lastD = 0; run.gap = 8; },
 };
+$('musique').checked = musicOn;
+$('musique').addEventListener('change', e => { musicOn = e.target.checked; store.set(K_MUS, musicOn); });
 $('play').disabled = false; $('play').textContent = 'Jouer';
+// Sur iPhone, dans Safari : propose d'ajouter le jeu à l'écran d'accueil (plein écran, icône Louki)
+if (IOS && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches) $('ios').hidden = false;
 requestAnimationFrame(loop);

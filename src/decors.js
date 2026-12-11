@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { rnd, rand, pick, chance, smooth, toon, toonVC, canvasTex, glowTex, merge, M4, G, mesh, quad, I4, TREE_GEOS } from './outils.js';
 import { getAtlas, sw, art, facUV, FAC_H, BAY } from './atlas.js';
+import { panneauTex, plaqueTex, graveTex, panneauMesh } from './panneaux.js';
 
 export const PATH = 0.9;
 export const ZONES = [
@@ -19,6 +20,29 @@ export function zoneAt(w) {
   return 'parc';
 }
 export const titreZone = id => ZONES.find(z => z.id === id).titre;
+// L'itinéraire du chat, dans l'ordre ; après le 11e, il repart des Buttes-Chaumont.
+// (une étape par zone : parc, rue, toits, parc, rue, toits…)
+export const PARCOURS = [
+  { zone: 'parc', nom: 'Parc des Buttes-Chaumont', panneau: ['MAIRIE DE PARIS', 'Parc des', 'Buttes-Chaumont'] },
+  { zone: 'rue', nom: 'Quartier Jourdain', plaque: ['20e Arrt', 'RUE DU JOURDAIN'] },
+  { zone: 'toits', nom: 'Les toits de Paris', eiffel: true },
+  { zone: 'parc', nom: 'Parc de Belleville', panneau: ['MAIRIE DE PARIS', 'Parc de', 'Belleville'] },
+  { zone: 'rue', nom: 'Ménilmontant', plaque: ['20e Arrt', 'RUE DE MÉNILMONTANT'] },
+  { zone: 'toits', nom: 'Les toits, la nuit' },
+  { zone: 'parc', nom: 'Cimetière du Père-Lachaise', cimetiere: true },
+  { zone: 'rue', nom: '11e arrondissement', plaque: ['11e Arrt', 'RUE OBERKAMPF'] },
+  { zone: 'toits', nom: 'Les toits, la nuit' },
+];
+export function etapeAt(w) { // numéro de l'étape (dans PARCOURS) où tombe la distance w
+  if (w < 0) return 0;
+  let x = w % CYCLE, zi = 0;
+  for (const z of ZONES) { if (x < z.len) break; x -= z.len; zi++; }
+  return (Math.floor(w / CYCLE) * ZONES.length + Math.min(zi, ZONES.length - 1)) % PARCOURS.length;
+}
+export function debutEtape(i) { // distance où commence l'étape i (au premier passage)
+  const tour = Math.floor(i / ZONES.length) * CYCLE;
+  return tour + ZONES.slice(0, i % ZONES.length).reduce((a, z) => a + z.len, 0);
+}
 export function debutZone(id, apres = 0) { // première entrée dans la zone id à partir de la distance « apres »
   for (let base = Math.floor(apres / CYCLE) * CYCLE; ; base += CYCLE) {
     let x = base;
@@ -47,7 +71,7 @@ const AMB = {
 const COLS = ['top', 'mid', 'low', 'fog', 'hemiS', 'hemiG', 'sun', 'rim'];
 const NUMS = ['near', 'far', 'hemi', 'sunI', 'rimI', 'sunK', 'moonK', 'starK', 'starLow', 'win', 'expo', 'ff'];
 for (const a of Object.values(AMB)) { for (const k of COLS) a[k] = new THREE.Color(a[k]); a.moon = new THREE.Vector3(...a.moon).normalize(); }
-const cur = { moon: new THREE.Vector3(), zw: new THREE.Vector3() };
+const cur = { moon: new THREE.Vector3(), zw: new THREE.Vector3(), eiffel: 0 };
 for (const k of COLS) cur[k] = new THREE.Color();
 
 // Limite de zone la plus proche de w : [position, zone d'avant, zone d'après]
@@ -63,6 +87,7 @@ function nearestBoundary(w) {
 function ambianceAt(w) {
   const [b, za, zb] = nearestBoundary(w);
   const t = smooth(b - 26, b + 8, w), A = AMB[za], B = AMB[zb];
+  cur.eiffel = (PARCOURS[etapeAt(b - 0.5)].eiffel ? 1 - t : 0) + (PARCOURS[etapeAt(b + 0.5)].eiffel ? t : 0);
   for (const k of COLS) cur[k].copy(A[k]).lerp(B[k], t);
   for (const k of NUMS) cur[k] = A[k] + (B[k] - A[k]) * t;
   cur.moon.copy(A.moon).lerp(B.moon, t).normalize();
@@ -124,6 +149,7 @@ function eiffel(x, a, e0, e1) { // silhouette de la tour, avec ses arches et que
   for (let t = 0.05; t < 0.8; t += 0.06) { x.beginPath(); x.moveTo(X(-0.9 + t), Y(t)); x.lineTo(X(0.9 - t), Y(t + 0.05)); x.stroke(); x.beginPath(); x.moveTo(X(0.9 - t), Y(t)); x.lineTo(X(-0.9 + t), Y(t + 0.05)); x.stroke(); }
   x.globalAlpha = 1; x.fillStyle = '#fff';
 }
+const EIFFEL_AZ = 7, EIFFEL_TOP = 10.6; // la tour Eiffel, au loin sur les toits (degrés)
 function horizonTextures() {
   const hills = layer(x => {
     x.beginPath(); x.moveTo(0, HH); let az = -62; x.lineTo(hx(az), hy(1.2));
@@ -147,8 +173,8 @@ function horizonTextures() {
   });
   const far = layer(x => { x.fillRect(0, hy(0.2), HW, HH); rooftops(x, -62, 62, 0.3, 1.1, true); });
   const near = layer(x => { x.fillRect(0, hy(-0.5), HW, HH); rooftops(x, -62, 62, -0.2, 1.6, true); });
-  const toitsWin = layer(x => { windowsIn(x, -62, 62, 0.25, 1.2, 900); windowsIn(x, -62, 62, -1.6, 1.5, 700); x.fillRect(hx(13) - 2, hy(10.6) - 2, 4, 4); });
-  const tower = layer(x => eiffel(x, 13, 0.4, 10.6));
+  const toitsWin = layer(x => { windowsIn(x, -62, 62, 0.25, 1.2, 900); windowsIn(x, -62, 62, -1.6, 1.5, 700); x.fillRect(hx(EIFFEL_AZ) - 2, hy(EIFFEL_TOP) - 2, 4, 4); });
+  const tower = layer(x => eiffel(x, EIFFEL_AZ, 0.4, EIFFEL_TOP));
   return [pack([hills, trees, rue, rueWin]), pack([far, near, toitsWin, tower])];
 }
 
@@ -159,14 +185,14 @@ function makeSky() {
     uniforms: {
       top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, low: { value: new THREE.Color() }, fogC: { value: new THREE.Color() },
       sunDir: { value: new THREE.Vector3(0.36, 0.075, -1).normalize() }, moonDir: { value: new THREE.Vector3(0, 0.2, -1).normalize() },
-      time: { value: 0 }, sunK: { value: 1 }, moonK: { value: 0 }, starK: { value: 1 }, starLow: { value: 0.18 }, winK: { value: 0 },
+      time: { value: 0 }, sunK: { value: 1 }, moonK: { value: 0 }, starK: { value: 1 }, starLow: { value: 0.18 }, winK: { value: 0 }, eiffelK: { value: 0 },
       horA: { value: horA }, horB: { value: horB }, zw: { value: new THREE.Vector3(1, 0, 0) },
       hillC: { value: new THREE.Color('#5c4e8c') }, treeC: { value: new THREE.Color('#6c5b7e') }, rueC: { value: new THREE.Color('#3d3970') },
       winC: { value: new THREE.Color('#ffbd66') }, farC: { value: new THREE.Color('#222b5c') }, nearC: { value: new THREE.Color('#141a3e') }, towerC: { value: new THREE.Color('#1b2150') },
     },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform vec3 top; uniform vec3 mid; uniform vec3 low; uniform vec3 fogC; uniform vec3 sunDir; uniform vec3 moonDir;
-      uniform float time; uniform float sunK; uniform float moonK; uniform float starK; uniform float starLow; uniform float winK;
+      uniform float time; uniform float sunK; uniform float moonK; uniform float starK; uniform float starLow; uniform float winK; uniform float eiffelK;
       uniform sampler2D horA; uniform sampler2D horB; uniform vec3 zw;
       uniform vec3 hillC; uniform vec3 treeC; uniform vec3 rueC; uniform vec3 winC; uniform vec3 farC; uniform vec3 nearC; uniform vec3 towerC;
       varying vec3 vDir;
@@ -197,6 +223,17 @@ function makeSky() {
         c = mix(c, rueC, a.b * zw.y);
         c = mix(c, winC, a.a * zw.y * winK);
         c = mix(c, towerC, b.a * zw.z);
+        if (eiffelK > 0.001) { // la tour Eiffel illuminée : dorée, scintillante, et son phare qui tourne
+          float k = zw.z * eiffelK, tk = b.a * k;
+          c += vec3(1.0, 0.58, 0.2) * texture2D(horB, clamp(uv, 0.002, 0.998), 4.5).a * inside * k * 0.6;
+          c = mix(c, vec3(1.0, 0.7, 0.3), tk * 0.92);
+          float sp = step(0.88, hash(vec3(floor(vec2(az, el) * 1150.0), floor(time * 12.0))));
+          c += vec3(1.0, 0.98, 0.92) * sp * tk * 1.6;
+          float bx = az - ${(Math.PI / 180 * 7).toFixed(5)}, by = el - ${(Math.PI / 180 * 10.75).toFixed(5)}, sw = cos(time * 0.8);
+          float beam = exp(-pow(by * 140.0, 2.0)) * smoothstep(0.95 * abs(sw) + 0.01, 0.0, abs(bx)) * step(0.0, bx * sw);
+          c += vec3(1.0, 0.93, 0.72) * beam * 0.4 * k;
+          c += vec3(1.0, 0.95, 0.8) * exp(-(bx * bx + by * by) * 70000.0) * (0.5 + 0.5 * abs(sw)) * k;
+        }
         c = mix(c, farC, b.r * zw.z);
         c = mix(c, nearC, b.g * zw.z);
         c = mix(c, winC, b.b * zw.z * winK);
@@ -274,6 +311,7 @@ const plankTex = canvasTex(128, 256, (x, w, h) => { // passerelle en planches su
   }
 });
 plankTex.wrapS = plankTex.wrapT = THREE.RepeatWrapping;
+const paveTex = cobbleTex.clone(); paveTex.repeat.set(1.6, 5); paveTex.needsUpdate = true; // petits pavés des allées du Père-Lachaise
 
 // ======================= Les objets du décor (fabriqués à la demande, puis réutilisés) =======================
 const C = 10, NCH = 9, BACK = 18; // tranches de 10 m, de 18 m derrière le chat à ~70 m devant
@@ -283,6 +321,7 @@ function mats() {
   Object.assign(M, {
     grass: toon('#ffffff', { map: grassTex }), path: toon('#ffffff', { map: pathTex }), vc: toonVC(),
     cobble: toon('#ffffff', { map: cobbleTex }), slab: toon('#ffffff', { map: slabTex }), zinc: toon('#ffffff', { map: zincTex }), plank: toon('#ffffff', { map: plankTex }),
+    grassCim: toon('#c4cbb6', { map: grassTex }), pave: toon('#e6e2dc', { map: paveTex }),
     bulb: new THREE.MeshBasicMaterial({ color: '#ffe3a6' }), glass: new THREE.MeshBasicMaterial({ color: '#ffd27e' }),
     lampPost: toon('#2d2640'),
     halo: new THREE.SpriteMaterial({ map: glowTex, color: '#ffc978', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.85 }),
@@ -574,6 +613,94 @@ MAKE.porte_toits_parc = () => { // tonnelle fleurie : le toit devient jardin, pu
   return g;
 };
 
+// --- Cimetière du Père-Lachaise : allée pavée, tombes, chapelles et grands arbres ---
+const PIERRE = ['#bdb6a8', '#a8a294', '#c9c1b0', '#9b968c'];
+MAKE.sol_cim = () => {
+  const g = new THREE.Group();
+  mesh(GEO.grass || (GEO.grass = flatQuad(-35, 35, 0, -C / 2, C / 2)), M.grassCim, 0, -0.01, 0, 1, 1, 1, g, false).receiveShadow = true;
+  mesh(GEO.pave || (GEO.pave = flatQuad(-PATH - 0.15, PATH + 0.15, 0, -C / 2, C / 2)), M.pave, 0, 0.003, 0, 1, 1, 1, g, false).receiveShadow = true;
+  if (!GEO.bordCim) { // bordures de pierre le long de l'allée
+    const p = [];
+    for (const s of [-1, 1]) p.push([G.box, M4(s * (PATH + 0.2), 0.04, 0, 0.1, 0.08, C), '#8d877b']);
+    GEO.bordCim = merge(p);
+  }
+  vcMesh(GEO.bordCim, g, false);
+  return g;
+};
+// Une tombe (vers +x, l'allée), décalée en (x, z) ; plusieurs tombes sont fondues en une rangée (un seul objet à dessiner)
+function tombe(p, v, x, z) {
+  const c = pick(PIERRE), d = '#7c776d', P = (geo, X, Y, Z, sx, sy, sz, rx = 0, ry = 0, rz = 0, col = c) => p.push([geo, M4(x + X, Y, z + Z, sx, sy, sz, rx, ry, rz), col]);
+  if (v === 0) { // stèle arrondie et sa dalle
+    P(G.box, -0.05, 0.35, 0, 0.1, 0.7, 0.5); P(G.cyl, -0.05, 0.7, 0, 0.25, 0.1, 0.25, Math.PI / 2, 0, Math.PI / 2);
+    P(G.box, 0.4, 0.06, 0, 0.8, 0.12, 0.62, 0, 0, 0, d); P(G.box, 0.4, 0.14, 0, 0.7, 0.05, 0.52);
+  } else if (v === 1) { // croix sur un socle à gradins
+    P(G.box, 0, 0.08, 0, 0.5, 0.16, 0.5, 0, 0, 0, d); P(G.box, 0, 0.22, 0, 0.36, 0.14, 0.36);
+    P(G.box, 0, 0.75, 0, 0.08, 0.95, 0.08); P(G.box, 0, 0.98, 0, 0.08, 0.08, 0.44);
+  } else if (v === 2) { // petit obélisque
+    P(G.box, 0, 0.12, 0, 0.5, 0.24, 0.5, 0, 0, 0, d); P(G.box, 0, 0.32, 0, 0.38, 0.16, 0.38);
+    P(GEO.obel || (GEO.obel = new THREE.CylinderGeometry(0.09, 0.16, 1, 4)), 0, 0.95, 0, 1, 1.1, 1, 0, Math.PI / 4); P(G.cone, 0, 1.58, 0, 0.13, 0.16, 0.13, 0, Math.PI / 4);
+  } else { // dalle couchée, stèle et fleurs
+    P(G.box, 0.3, 0.1, 0, 0.9, 0.2, 0.6); P(G.box, -0.12, 0.42, 0, 0.1, 0.5, 0.56);
+    for (let i = 0; i < 5; i++) P(G.ico, 0.3 + rand(-0.25, 0.25), 0.25, rand(-0.18, 0.18), 0.07, 0.06, 0.07, 0, 0, 0, pick(['#ffd166', '#e8577e', '#c9b4ff', '#ffffff']));
+  }
+  if (chance(0.5)) for (let i = 0; i < 4; i++) P(G.ico, rand(-0.2, 0.2), 0.05, rand(-0.25, 0.25), 0.12, 0.06, 0.12, 0, 0, 0, '#5f7a4e'); // mousse
+}
+for (let v = 0; v < 6; v++) MAKE['rangee' + v] = () => { // deux rangées de tombes sur 5 m (de z = -0,6 à -4,4)
+  const key = 'rangee' + v;
+  if (!GEO[key]) {
+    const p = [];
+    for (let i = 0; i < 4; i++) {
+      const z = -0.65 - i * 1.25 + rand(-0.15, 0.15);
+      tombe(p, rnd(4), 0, z);
+      if (chance(0.8)) tombe(p, rnd(4), -1.0 - rand(0, 0.25), z + rand(-0.4, 0.4));
+    }
+    GEO[key] = merge(p, true);
+  }
+  return vcMesh(GEO[key], null);
+};
+for (let v = 0; v < 2; v++) MAKE['chapelle' + v] = () => { // chapelle funéraire : façade, fronton, porte en fer, croix
+  if (GEO['chapelle' + v]) return vcMesh(GEO['chapelle' + v], null);
+  const c = PIERRE[v + 1], r = v ? '#6f6c6a' : '#7f7a72', p = [];
+  p.push([G.box, M4(0, 0.1, 0, 1.4, 0.2, 1.4), '#8d877b']);
+  p.push([G.box, M4(-0.05, 1.05, 0, 1.15, 1.7, 1.15), c]);
+  for (const z of [-0.5, 0.5]) p.push([G.box, M4(0.56, 1.05, z, 0.1, 1.7, 0.16), PIERRE[3]]); // pilastres
+  p.push([G.box, M4(0.58, 0.82, 0, 0.04, 1.25, 0.52), '#27303a'], [G.box, M4(0.6, 1.35, 0, 0.02, 0.05, 0.5), '#5b6672']); // porte
+  for (let i = 0; i < 4; i++) p.push([G.box, M4(0.61, 0.9, -0.18 + i * 0.12, 0.02, 0.9, 0.02), '#5b6672']);
+  p.push([G.box, M4(0.02, 1.95, 0, 1.3, 0.12, 1.3), PIERRE[3]]);
+  for (const sgn of [-1, 1]) p.push([G.box, M4(-0.05, 2.18, sgn * 0.33, 1.3, 0.08, 0.74, sgn * 0.6, 0, 0), r]); // toit en bâtière
+  p.push([G.box, M4(0.6, 2.12, 0, 0.06, 0.34, 0.05), c]);
+  p.push([G.box, M4(0.58, 2.55, 0, 0.05, 0.36, 0.05), c], [G.box, M4(0.58, 2.62, 0, 0.05, 0.05, 0.22), c]); // croix
+  GEO['chapelle' + v] = merge(p, true);
+  return vcMesh(GEO['chapelle' + v], null);
+};
+MAKE.porte_cimetiere = () => { // entrée du cimetière : piliers, fronton gravé, grilles noires ouvertes, murs
+  const g = new THREE.Group(), p = [], fer = [];
+  for (const s of [-1, 1]) {
+    p.push([G.box, M4(s * 1.75, 1.45, 0, 0.62, 2.9, 0.62), '#d3cab7'], [G.box, M4(s * 1.75, 0.1, 0, 0.74, 0.2, 0.74), '#bdb3a0']);
+    p.push([G.box, M4(s * 1.75, 2.95, 0, 0.72, 0.1, 0.72), '#bdb3a0'], [G.cyl, M4(s * 1.75, 3.15, 0, 0.2, 0.3, 0.2), '#a39a88'], [G.sph, M4(s * 1.75, 3.38, 0, 0.16, 0.22, 0.16), '#a39a88']);
+    p.push([G.box, M4(s * 4.1, 1.0, 0, 4.1, 2.0, 0.4), '#c7bea9'], [G.box, M4(s * 4.1, 2.04, 0, 4.2, 0.1, 0.5), '#b3aa96']);
+    for (let k = 0; k < 9; k++) { // battant ouvert, rabattu le long de l'allée
+      const z = -(0.15 + k * 0.15);
+      fer.push([G.cylLo, M4(s * 1.36, 1.05, z, 0.016, 1.9, 0.016), '#15151b'], [G.cone, M4(s * 1.36, 2.04, z, 0.026, 0.08, 0.026), '#15151b']);
+    }
+    fer.push([G.box, M4(s * 1.36, 1.75, -0.75, 0.025, 0.03, 1.4), '#15151b'], [G.box, M4(s * 1.36, 0.35, -0.75, 0.025, 0.03, 1.4), '#15151b']);
+  }
+  p.push([G.box, M4(0, 3.0, 0, 4.3, 0.5, 0.56), '#d3cab7'], [G.box, M4(0, 3.3, 0, 4.5, 0.1, 0.66), '#bdb3a0']);
+  vcMesh(merge(p), g); vcMesh(merge(fer), g);
+  const t = panneauMesh(graveTex('CIMETIÈRE DU PÈRE-LACHAISE'), 3.7, 0.4); t.position.set(0, 3.0, 0.29); g.add(t);
+  return g;
+};
+// Panneau vert à l'entrée d'un parc (sur deux poteaux, tourné vers l'allée)
+PARCOURS.forEach((e, i) => {
+  if (e.panneau) MAKE['panneau' + i] = () => {
+    const g = new THREE.Group();
+    vcMesh(merge([[G.box, M4(-0.27, 0.6, -0.03, 0.05, 1.2, 0.05), '#1c3a2b'], [G.box, M4(0.27, 0.6, -0.03, 0.05, 1.2, 0.05), '#1c3a2b'], [G.box, M4(0, 1.02, -0.035, 0.68, 0.86, 0.03), '#1c3a2b']]), g);
+    const m = panneauMesh(panneauTex(e.panneau), 0.64, 0.82); m.position.set(0, 1.02, -0.017); g.add(m);
+    return g;
+  };
+  if (e.plaque) MAKE['plaque' + i] = () => { const m = panneauMesh(plaqueTex(e.plaque), 1.05, 0.42); return m; };
+});
+
 // ======================= Garnir une tranche selon sa zone =======================
 const pools = {};
 function take(kind) { const p = pools[kind] || (pools[kind] = []); const o = p.pop() || MAKE[kind](); o.userData.kind = kind; return o; }
@@ -583,9 +710,19 @@ function clearChunk(ch) { for (const o of ch.items) { ch.g.remove(o); pools[o.us
 const slots = ch => (ch.gate ? [-5, -8.3, -6.6] : [-1.7, -5, -8.3]).sort(() => Math.random() - 0.5);
 const facing = s => (s > 0 ? Math.PI : 0); // face tournée vers le chemin
 const GEN = {
+  cimetiere(ch) {
+    put(ch, 'sol_cim', 0, 0, -C / 2);
+    for (const s of [-1, 1]) {
+      for (const z0 of [0, -5]) put(ch, 'rangee' + rnd(6), s * (PATH + 1.25), 0, s < 0 ? z0 : z0 - 5, facing(s)); // une rangée couvre 5 m
+      for (let i = ch.gate ? 1 : 0; i < 2; i++) put(ch, 'chapelle' + rnd(2), s * (PATH + 3.6 + rand(0, 0.5)), 0, -(i + 0.5) * C / 2 + rand(-1, 1), facing(s));
+      if (chance(0.7)) put(ch, 'arbre' + rnd(4), s * (PATH + 5.6 + rand(0, 2)), 0, -rand(1, 9));
+    }
+    if (chance(0.6)) put(ch, 'lampe', (ch.k % 2 ? 1 : -1) * (PATH + 0.5), 0, -rand(3, 8));
+  },
   parc(ch) {
+    if (PARCOURS[ch.etape].cimetiere) return GEN.cimetiere(ch);
     put(ch, 'sol_parc' + rnd(3), 0, 0, -C / 2);
-    for (let i = ch.gate ? 1 : 0; i < 4; i++) { const s = (i + ch.k) % 2 ? 1 : -1; put(ch, 'arbre' + rnd(4), s * (PATH + 1.1 + rand(0, 2.6)), 0, -(i + 0.5) * C / 4 + rand(-0.8, 0.8)); }
+    for (let i = ch.gate ? 1 : 0; i < (ch.beforeGate ? 3 : 4); i++) { const s = (i + ch.k) % 2 ? 1 : -1; put(ch, 'arbre' + rnd(4), s * (PATH + 1.1 + rand(0, 2.6)), 0, -(i + 0.5) * C / 4 + rand(-0.8, 0.8)); }
     put(ch, 'lampe', (ch.k % 2 ? 1 : -1) * (PATH + 0.5), 0, -rand(2, 8));
     for (let i = 0; i < 2; i++) put(ch, 'buisson' + rnd(3), ((i + ch.k) % 2 ? -1 : 1) * (PATH + 0.55 + rand(0, 1.2)), 0, -(i + 0.5) * C / 2 + rand(-1, 1));
   },
@@ -642,17 +779,23 @@ export function creerDecors(scene, renderer) {
   let zd = 0, lastZone = 'parc';
   function fill(ch, k) {
     clearChunk(ch); ch.k = k;
-    const w0 = k * C, prev = zoneAt(w0 - 0.5); ch.zone = zoneAt(w0);
+    const w0 = k * C, prev = zoneAt(w0 - 0.5); ch.zone = zoneAt(w0); ch.etape = etapeAt(w0);
+    ch.beforeGate = zoneAt(w0 + C + 0.5) !== ch.zone; // la tranche suivante ouvre une nouvelle zone : rien ne doit cacher son entrée
     ch.gate = w0 > 0 && prev !== ch.zone; // première tranche d'une zone : on y passe une grille, un porche ou une tonnelle
     GEN[ch.zone](ch);
-    if (ch.gate) put(ch, `porte_${prev}_${ch.zone}`, 0, 0, 0);
+    if (ch.gate) {
+      const e = PARCOURS[ch.etape];
+      put(ch, e.cimetiere ? 'porte_cimetiere' : `porte_${prev}_${ch.zone}`, 0, 0, 0);
+      if (e.panneau) put(ch, 'panneau' + ch.etape, -1.32, 0, 1.1, 0.38); // nom du parc, au bord de l'allée, juste avant l'entrée
+      if (e.plaque) put(ch, 'plaque' + ch.etape, -1.75, 1.85, 0.27); // plaque de rue sur le pilier de la grille
+    }
     ch.g.position.z = zd - w0;
   }
   function apply(t) {
     const a = ambianceAt(zd + 16);
     U.top.value.copy(a.top); U.mid.value.copy(a.mid); U.low.value.copy(a.low); U.fogC.value.copy(a.fog);
     U.sunK.value = a.sunK; U.moonK.value = a.moonK; U.starK.value = a.starK; U.starLow.value = a.starLow; U.winK.value = a.win;
-    U.moonDir.value.copy(a.moon); U.zw.value.copy(a.zw); U.time.value = t;
+    U.moonDir.value.copy(a.moon); U.zw.value.copy(a.zw); U.time.value = t; U.eiffelK.value = a.eiffel;
     scene.fog.color.copy(a.fog); scene.fog.near = a.near; scene.fog.far = a.far;
     hemi.color.copy(a.hemiS); hemi.groundColor.copy(a.hemiG); hemi.intensity = a.hemi;
     sun.color.copy(a.sun); sun.intensity = a.sunI; rim.color.copy(a.rim); rim.intensity = a.rimI;
@@ -665,7 +808,7 @@ export function creerDecors(scene, renderer) {
     onZone: null,
     get zd() { return zd; },
     get nuit() { return cur.moonK; }, // 0 le jour, 1 en pleine nuit
-    zoneAt,
+    zoneAt, etapeAt,
     // Remet le monde au départ (ou à une distance donnée, pour les tests)
     reset(start = 0) {
       zd = start; const k0 = Math.floor((zd - BACK) / C);
@@ -681,7 +824,7 @@ export function creerDecors(scene, renderer) {
       }
       for (const s of ffSeed) { s.z += dd; if (s.z > 6) s.z -= SPAN; }
       const z = zoneAt(zd + 1);
-      if (z !== lastZone) { lastZone = z; if (api.onZone) api.onZone(z); }
+      if (z !== lastZone) { lastZone = z; if (api.onZone) api.onZone(z, etapeAt(zd + 1)); }
     },
     // À chaque image : ciel, lumières, lucioles
     animate(t) {

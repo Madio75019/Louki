@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { rand, pick, toon, toonVC, glowTex, merge, M4, G, mesh, quad, I4, leafMats, trunkMat, TREE_GEOS } from './outils.js';
 import { getAtlas, sw, art } from './atlas.js';
+import { panneauTex, panneauMesh } from './panneaux.js';
 
 // need : ce qu'il faut faire ; len : profondeur ; h : hauteur à sauter ; bottom : hauteur sous laquelle passer ; gap : largeur du passage
 export const KINDS = {
@@ -14,6 +15,10 @@ export const KINDS = {
   fanions:     { zone: 'parc', need: 'squash',  len: 0.06, bottom: 0.5 },
   arbres:      { zone: 'parc', need: 'stretch', len: 0.34, gap: 0.27 },
   portillon:   { zone: 'parc', need: 'stretch', len: 0.08, gap: 0.27 },
+  // l'entrée du parc des Buttes-Chaumont : toujours le premier obstacle (le chat se faufile entre les deux battants)
+  portail:     { zone: 'parc', need: 'stretch', len: 0.1,  gap: 0.27, labelY: 2.3, special: true },
+  // le cimetière du Père-Lachaise
+  chrysanthemes: { zone: 'cimetiere', need: 'jump', len: 0.36, h: 0.26 },
   // la rue
   flaque:      { zone: 'rue', need: 'jump',    len: 0.9,  h: 0.1 },
   cageots:     { zone: 'rue', need: 'jump',    len: 0.42, h: 0.27 },
@@ -32,7 +37,9 @@ export const KINDS = {
   lucarnes:    { zone: 'toits', need: 'stretch', len: 0.75, gap: 0.27 },
 };
 export const BY_ZONE = {};
-for (const [k, v] of Object.entries(KINDS)) ((BY_ZONE[v.zone] ||= {})[v.need] ||= []).push(k);
+for (const [k, v] of Object.entries(KINDS)) if (!v.special) ((BY_ZONE[v.zone] ||= {})[v.need] ||= []).push(k);
+// au cimetière : pas de fanions ni de portillon blanc, mais des pots de chrysanthèmes
+BY_ZONE.cimetiere = { jump: ['banc', 'haie', 'herisson', 'chrysanthemes'], squash: ['branche'], stretch: ['arbres'] };
 
 const MAT = {
   wood: toon('#b97b4b'), wood2: toon('#a96c40'), metal: toon('#3b3447'), trunk: trunkMat,
@@ -46,7 +53,7 @@ const FLAG_MATS = ['#ef6fae', '#f39c4b', '#7aa4ff', '#7bd389', '#ffd166'].map(c 
 const flagGeo = new THREE.BufferGeometry();
 flagGeo.setAttribute('position', new THREE.Float32BufferAttribute([-0.075, 0, 0, 0.075, 0, 0, 0, -0.3, 0], 3));
 flagGeo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-let leafPick = 0;
+let leafPick = 0, GEO_RING = null;
 const vc = (parts, g, flatShade = false) => { const m = new THREE.Mesh(merge(parts, flatShade), MAT.vc); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
 const sprite = (g, color, s, y, x = 0, z = 0, opacity = 0.8) => {
   const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity }));
@@ -147,6 +154,38 @@ export const BUILD = {
     mesh(merge(pickets, true), MAT.paint, 0, 0, 0, 1, 1, 1, g);
     for (const s of [-1, 1]) for (const y of [0.18, 0.48]) mesh(G.box, MAT.rail, s * 0.64, y, -0.065, 0.85, 0.05, 0.025, g);
     for (const s of [-1, 1]) { mesh(G.box, MAT.post, s * 0.17, 0.43, -0.04, 0.07, 0.86, 0.07, g); mesh(G.sph, MAT.orange, s * 0.17, 0.9, -0.04, 0.055, 0.055, 0.055, g); }
+    return g;
+  },
+  portail() { // grille vert sombre à volutes, comme à l'entrée des Buttes-Chaumont, avec son panneau
+    const g = new THREE.Group(), fer = [], VERT = '#1d4a36', CLAIR = '#2c6a4d';
+    const ring = GEO_RING || (GEO_RING = new THREE.TorusGeometry(1, 0.13, 6, 14));
+    for (const s of [-1, 1]) {
+      const x0 = 0.135, x1 = 1.36;
+      for (let x = x0 + 0.02; x < x1; x += 0.1) { // barreaux et pointes
+        fer.push([G.cylLo, M4(s * x, 0.86, -0.04, 0.013, 1.62, 0.013), VERT], [G.cone, M4(s * x, 1.74, -0.04, 0.026, 0.12, 0.026), CLAIR]);
+      }
+      for (const y of [0.1, 0.92, 1.36, 1.6]) fer.push([G.box, M4(s * (x0 + x1) / 2, y, -0.04, x1 - x0, 0.035, 0.03), VERT]);
+      for (let x = x0 + 0.07; x < x1 - 0.03; x += 0.1) fer.push([ring, M4(s * x, 1.48, -0.04, 0.045, 0.045, 0.045), CLAIR]); // anneaux
+      for (let x = x0 + 0.12; x < x1 - 0.1; x += 0.2) fer.push([ring, M4(s * x, 0.99, -0.04, 0.03, 0.03, 0.03), CLAIR]);
+      fer.push([G.box, M4(s * (x0 + 0.015), 0.9, -0.04, 0.03, 1.78, 0.035), VERT]); // montant du battant
+      // pilier carré et sa boule, puis la clôture basse jusqu'au bord du décor
+      fer.push([G.box, M4(s * 1.47, 1.0, -0.04, 0.16, 2.0, 0.16), VERT], [G.box, M4(s * 1.47, 2.03, -0.04, 0.22, 0.06, 0.22), CLAIR], [G.sph, M4(s * 1.47, 2.14, -0.04, 0.08, 0.09, 0.08), CLAIR]);
+      for (let x = 1.6; x < 3.6; x += 0.12) fer.push([G.cylLo, M4(s * x, 0.5, -0.04, 0.011, 1.0, 0.011), VERT], [G.cone, M4(s * x, 1.04, -0.04, 0.02, 0.08, 0.02), CLAIR]);
+      for (const y of [0.1, 0.82]) fer.push([G.box, M4(s * 2.6, y, -0.04, 2.0, 0.03, 0.025), VERT]);
+    }
+    fer.push([G.box, M4(-0.17, 0.95, -0.02, 0.05, 0.12, 0.06), '#2a2a2a']); // serrure
+    vc(fer, g);
+    // panneau vert « Parc des Buttes-Chaumont », accroché au battant gauche
+    const pan = panneauMesh(panneauTex(['MAIRIE DE PARIS', 'Parc des', 'Buttes-Chaumont']), 0.7, 0.9);
+    pan.position.set(-0.78, 1.0, 0.0); g.add(pan);
+    const dos = mesh(G.box, toon('#1c3a2b'), -0.78, 1.0, -0.012, 0.72, 0.92, 0.014, g, false); dos.castShadow = true;
+    return g;
+  },
+  chrysanthemes() { // pot de chrysanthèmes posé au milieu de l'allée
+    const g = new THREE.Group(), p = [[G.cyl, M4(0, 0.09, -0.18, 0.2, 0.18, 0.2), '#b8643c'], [G.cyl, M4(0, 0.19, -0.18, 0.22, 0.03, 0.22), '#a4552f']];
+    const col = pick(['#f2c14e', '#c85fa0', '#f0eee6', '#e07a3a']);
+    for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 0.05 + (i % 5) * 0.03; p.push([G.ico, M4(Math.cos(a) * r, 0.22 + rand(0, 0.05), -0.18 + Math.sin(a) * r, 0.07, 0.05, 0.07), i % 3 ? col : '#4f7a46']); }
+    vc(p, g, true);
     return g;
   },
   poisson() {
