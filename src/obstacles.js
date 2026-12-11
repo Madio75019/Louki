@@ -10,7 +10,7 @@ export const KINDS = {
   // le parc
   banc:        { zone: 'parc', need: 'jump',    len: 0.34, h: 0.27 },
   haie:        { zone: 'parc', need: 'jump',    len: 0.38, h: 0.26 },
-  herisson:    { zone: 'parc', need: 'jump',    len: 0.46, h: 0.2 },
+  teckel:      { zone: 'parc', need: 'jump',    len: 0.26, h: 0.27 },
   branche:     { zone: 'parc', need: 'squash',  len: 0.14, bottom: 0.47 },
   fanions:     { zone: 'parc', need: 'squash',  len: 0.06, bottom: 0.5 },
   arbres:      { zone: 'parc', need: 'stretch', len: 0.34, gap: 0.27 },
@@ -39,12 +39,12 @@ export const KINDS = {
 export const BY_ZONE = {};
 for (const [k, v] of Object.entries(KINDS)) if (!v.special) ((BY_ZONE[v.zone] ||= {})[v.need] ||= []).push(k);
 // au cimetière : pas de fanions ni de portillon blanc, mais des pots de chrysanthèmes
-BY_ZONE.cimetiere = { jump: ['banc', 'haie', 'herisson', 'chrysanthemes'], squash: ['branche'], stretch: ['arbres'] };
+BY_ZONE.cimetiere = { jump: ['banc', 'haie', 'teckel', 'chrysanthemes'], squash: ['branche'], stretch: ['arbres'] };
 
 const MAT = {
   wood: toon('#b97b4b'), wood2: toon('#a96c40'), metal: toon('#3b3447'), trunk: trunkMat,
   paint: toon('#f4ece0'), rail: toon('#ddd0bd'), post: toon('#4a3f5c'), orange: toon('#f39c4b'),
-  hog: toon('#7a5640'), spike: toon('#3f2a1e'), snout: toon('#d9b08c'), black: toon('#1b1226'),
+  roux: toon('#b8662c'), fauve: toon('#7c3e17'), collier: toon('#d1364b'), black: toon('#1b1226'),
   gold: toon('#ffc93c', { emissive: new THREE.Color('#ff9d1a'), emissiveIntensity: 0.55 }),
   rope: toon('#efe7f7'), vc: toonVC(), glow: new THREE.MeshBasicMaterial({ color: '#ffd27e' }),
   bulbs: new THREE.MeshBasicMaterial({ vertexColors: true }),
@@ -53,7 +53,7 @@ const FLAG_MATS = ['#ef6fae', '#f39c4b', '#7aa4ff', '#7bd389', '#ffd166'].map(c 
 const flagGeo = new THREE.BufferGeometry();
 flagGeo.setAttribute('position', new THREE.Float32BufferAttribute([-0.075, 0, 0, 0.075, 0, 0, 0, -0.3, 0], 3));
 flagGeo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-let leafPick = 0, GEO_RING = null;
+let leafPick = 0, GEO_RING = null, GEO_TECKEL = null, GEO_COLLIER = null;
 const vc = (parts, g, flatShade = false) => { const m = new THREE.Mesh(merge(parts, flatShade), MAT.vc); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
 const sprite = (g, color, s, y, x = 0, z = 0, opacity = 0.8) => {
   const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity }));
@@ -93,21 +93,34 @@ export const BUILD = {
     mesh(fl, toon('#ff9ec9'), 0, 0, 0, 1, 1, 1, g, false);
     return g;
   },
-  herisson() {
-    const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.position.z = -0.23;
-    mesh(G.sph, MAT.hog, 0, 0.02, 0, 0.25, 0.17, 0.27, body);
-    const spikes = [];
-    for (let i = 0; i < 70; i++) {
-      const d = new THREE.Vector3(rand(-1, 1), rand(0.12, 1), rand(-1, 0.35)).normalize();
-      const p = new THREE.Vector3(d.x * 0.25, 0.02 + d.y * 0.17, d.z * 0.27);
-      const q = new THREE.Quaternion().setFromUnitVectors(THREE.Object3D.DEFAULT_UP, d);
-      spikes.push([G.cone, new THREE.Matrix4().compose(p.addScaledVector(d, 0.03), q, new THREE.Vector3(0.022, 0.1, 0.022))]);
+  teckel() { // teckel roux, planté en travers de l'allée : il faut sauter par-dessus
+    const g = new THREE.Group(), body = new THREE.Group(); g.add(body); body.position.z = -0.13;
+    const tronc = mesh(GEO_TECKEL || (GEO_TECKEL = new THREE.CapsuleGeometry(0.085, 0.42, 6, 14)), MAT.roux, -0.02, 0.18, 0, 1, 1, 1, body); tronc.rotation.z = Math.PI / 2;
+    mesh(G.sph, MAT.roux, 0.19, 0.18, 0, 0.12, 0.1, 0.095, body); // poitrail
+    for (const x of [-0.2, 0.19]) for (const z of [-0.05, 0.05]) { // pattes courtes
+      mesh(G.cyl, MAT.roux, x, 0.06, z, 0.026, 0.12, 0.026, body);
+      mesh(G.sph, MAT.fauve, x + 0.015, 0.012, z, 0.032, 0.014, 0.028, body);
     }
-    mesh(merge(spikes, true), MAT.spike, 0, 0, 0, 1, 1, 1, body);
-    const snout = mesh(G.cone, MAT.snout, 0, 0.05, 0.27, 0.06, 0.13, 0.06, body); snout.rotation.x = Math.PI / 2;
-    mesh(G.sph, MAT.black, 0, 0.055, 0.34, 0.022, 0.02, 0.02, body, false);
-    for (const x of [-0.07, 0.07]) mesh(G.sph, MAT.black, x, 0.1, 0.22, 0.02, 0.022, 0.02, body, false);
-    g.userData.anim = t => { body.scale.y = 1 + Math.sin(t * 4) * 0.03; };
+    mesh(G.sph, MAT.roux, 0.29, 0.24, 0, 0.06, 0.075, 0.058, body); // cou
+    const collier = mesh(GEO_COLLIER || (GEO_COLLIER = new THREE.TorusGeometry(1, 0.2, 6, 16)), MAT.collier, 0.29, 0.245, 0, 0.062, 0.062, 0.062, body); collier.rotation.y = Math.PI / 2;
+    mesh(G.sph, MAT.gold, 0.3, 0.18, 0.055, 0.012, 0.016, 0.006, body, false); // médaille
+    const tete = new THREE.Group(); tete.position.set(0.36, 0.29, 0); body.add(tete);
+    mesh(G.sph, MAT.roux, 0, 0, 0, 0.075, 0.07, 0.066, tete);
+    const museau = mesh(G.cyl, MAT.roux, 0.095, -0.02, 0, 0.034, 0.11, 0.03, tete); museau.rotation.z = -Math.PI / 2;
+    mesh(G.sph, MAT.black, 0.152, -0.015, 0, 0.019, 0.016, 0.019, tete, false); // truffe
+    for (const z of [-1, 1]) {
+      mesh(G.sph, MAT.black, 0.05, 0.022, z * 0.042, 0.013, 0.015, 0.011, tete, false); // yeux
+      const o = mesh(G.sph, MAT.fauve, -0.01, -0.035, z * 0.066, 0.034, 0.07, 0.013, tete); o.rotation.x = z * 0.25; // oreilles tombantes
+    }
+    const queue = new THREE.Group(); queue.position.set(-0.3, 0.22, 0); body.add(queue);
+    const q = mesh(G.cone, MAT.roux, 0, 0.09, 0, 0.018, 0.19, 0.018, queue); q.rotation.z = 0.35;
+    queue.rotation.z = 0.55;
+    g.userData.anim = t => {
+      queue.rotation.x = Math.sin(t * 13) * 0.55; // il remue la queue
+      tete.rotation.y = -0.55 + Math.sin(t * 1.4) * 0.22; // et regarde le chat arriver
+      tete.rotation.z = Math.sin(t * 2.1) * 0.06;
+      tronc.scale.x = tronc.scale.z = 1 + Math.sin(t * 5) * 0.03; // il respire
+    };
     return g;
   },
   branche() {
