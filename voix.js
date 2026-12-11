@@ -104,6 +104,8 @@ class VoiceDetector {
     const m = Math.min(L[k - 1][0], L[k - 2][0], L[k - 3][0]);
     return db >= m + ONSET && m <= this.peak - 11;
   }
+  // Garde le bruit de fond tel quel pendant ms : la musique du jeu, baissée pendant un miaou, remonte sans passer pour un nouveau son
+  holdFloor(ms) { this.floorHold = (this.lastT == null ? 0 : this.lastT) + ms; }
   cuts() {
     const { n, l, h } = this.cal, e = this.exig;
     return { lo: Math.min(n - Math.max(0.3, e - GRAVE) * (n - l), n - 2), hi: Math.max(n + e * (h - n), n + 1.5) };
@@ -116,7 +118,7 @@ class VoiceDetector {
     for (let i = L - R; i < L; i++) e += frame[i] * frame[i];
     const db = 10 * Math.log10(e / R + 1e-12);
     if (this.floor == null) this.floor = Math.min(db, -50);
-    if (!this.sound) {
+    if (!this.sound && !(this.floorHold > t)) {
       const k = Math.min(1, (db < this.floor ? 0.3 : 0.012) * dt / 16);
       this.floor = Math.max(-90, Math.min(-38, this.floor + (db - this.floor) * k));
     }

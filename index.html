@@ -111,6 +111,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc)}
 <p class="err" id="err" role="alert" hidden></p>
 <details><summary>Réglages</summary>
 <label class="exig" for="exig">Exigence<input id="exig" type="range" min="0.5" max="0.9" step="0.05" value="0.7"><output id="exigOut">normale</output></label>
+<label class="exig" for="musique">Musique<span class="mute" style="font-size:13px">s'efface quand tu miaules</span><input id="musique" type="checkbox" checked style="width:22px;height:22px;margin:0;justify-self:end;accent-color:var(--acc)"></label>
 <button class="btn alt" id="recal" style="margin-bottom:14px">Refaire le réglage de ma voix</button>
 </details>
 <p class="mute" id="ios" hidden style="font-size:13px;margin:12px 0 0">Sur iPhone : touche <b>Partager</b> puis <b>«&nbsp;Sur l'écran d'accueil&nbsp;»</b> pour jouer en plein écran, comme une app.</p>
@@ -144,7 +145,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--acc)}
 </div>
 </section>
 
-<script src="voix.js?v=9"></script>
-<script type="module" src="jeu.js?v=6"></script>
+<script src="voix.js?v=10"></script>
+<script type="module" src="jeu.js?v=7"></script>
 </body>
 </html>

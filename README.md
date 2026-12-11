@@ -6,7 +6,21 @@ Un chat court sans s'arrêter, et on le pilote uniquement à la voix :
 - **voix très grave, tenue** : il s'écrase pour passer dessous ;
 - **voix très aiguë, tenue** : il s'étire pour passer entre deux obstacles.
 
-La course traverse trois décors, puis recommence : le parc au coucher du soleil (220 m), une rue de Paris à l'heure bleue (260 m), puis les toits la nuit (300 m). Chaque décor a ses obstacles :
+Le chat traverse l'est de Paris, toujours dans cet ordre (puis il recommence) :
+
+1. le parc des Buttes-Chaumont : on y entre par sa grille verte, le premier obstacle (il faut s'étirer entre les battants) ;
+2. le quartier Jourdain (plaque de la rue du Jourdain) ;
+3. les toits, avec la tour Eiffel qui scintille au loin ;
+4. le parc de Belleville ;
+5. Ménilmontant ;
+6. les toits ;
+7. le cimetière du Père-Lachaise (tombes, chapelles, allées pavées) ;
+8. le 11e arrondissement (rue Oberkampf) ;
+9. les toits.
+
+Le nom de chaque étape s'affiche quand le chat y entre. Une petite musique accompagne la course : elle reste discrète, s'efface dès qu'on miaule et baisse d'elle-même si le micro l'entend trop ; on peut la couper dans Réglages.
+
+Trois décors alternent : le parc au coucher du soleil (220 m), une rue de Paris à l'heure bleue (260 m), puis les toits la nuit (300 m). Chaque décor a ses obstacles :
 
 | | sauter | s'écraser | s'étirer |
 |---|---|---|---|
@@ -32,6 +46,8 @@ Pour la fabriquer soi-même (Node 24, Java 21 et le SDK Android) : `npm install`
 - `src/jeu.js` : le déroulement du jeu (le chat, la voix, les vies, les menus) ; `npm run jeu` réempaquette tout le dossier `src` dans `jeu.js`.
 - `src/decors.js` : les trois décors (ciel, lumières, sols, objets) et le passage de l'un à l'autre.
 - `src/obstacles.js` : les obstacles de chaque décor et ce qu'il faut faire pour les passer.
+- `src/panneaux.js` : les panneaux (parcs de Paris, plaques de rue, inscription du Père-Lachaise).
+- `src/musique.js` : la musique de fond, jouée par le jeu lui-même.
 - `src/atlas.js` : la texture des immeubles parisiens (façades, lucarnes, stores).
 - `src/outils.js` : petits outils partagés (matériaux, formes).
 - `jeu.js` : le même code empaqueté avec three.js, chargé par la page.
